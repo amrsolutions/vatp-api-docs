@@ -51,10 +51,12 @@ vatp-api-docs/
 - **Main Site:** https://amrsolutions.github.io/vatp-api-docs/
 - **English Docs:** https://amrsolutions.github.io/vatp-api-docs/en/
 - **Azərbaycan Docs:** https://amrsolutions.github.io/vatp-api-docs/az/
+- **VAT Portal (the product):** https://vatportal.az
 
 ## 📞 Support
 
 - **Email:** support@amr.az
+- **New customers:** https://vatportal.az/en/contact
 - **Issues:** [GitHub Issues](https://github.com/amrsolutions/vatp-api-docs/issues)
 
 ## 📄 License
