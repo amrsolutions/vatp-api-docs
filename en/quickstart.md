@@ -13,7 +13,7 @@ This guide covers **enterprise customer integration**. Partners should follow th
 
 ## Prerequisites
 
-- Active VatPortal subscription
+- Active VatPortal subscription ([request access](https://vatportal.az/en/contact) if you don't have one)
 - API credentials (username/password or token)
 - ASAN phone number registered in portal (for e-taxes operations)
 - Company VOEN number

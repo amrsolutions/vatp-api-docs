@@ -13,7 +13,7 @@ Bu bələdçi **müəssisə müştərisi inteqrasiyasını** əhatə edir. Partn
 
 ## İlkin Tələblər
 
-- Aktiv VatPortal abunəliyi
+- Aktiv VatPortal abunəliyi (yoxdursa, [vatportal.az-da müraciət edin](https://vatportal.az/az/contact))
 - API icazə məlumatları (istifadəçi adı/parol və ya token)
 - Portalda qeydiyyatdan keçmiş ASAN telefon nömrəsi (e-taxes əməliyyatları üçün)
 - Şirkət VÖEN nömrəsi
