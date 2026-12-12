@@ -56,6 +56,7 @@ vatp-api-docs/
 ## 📞 Support
 
 - **Email:** support@amr.az
+- **Sales (phone):** [(+994 50) 229 60 55](tel:+994502296055)
 - **New customers:** https://vatportal.az/en/contact
 - **Issues:** [GitHub Issues](https://github.com/amrsolutions/vatp-api-docs/issues)
 

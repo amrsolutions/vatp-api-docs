@@ -4,7 +4,7 @@
 
 Connect your ERP system directly to e-taxes.gov.az. Upload invoices, sign electronically, and retrieve qaime numbers automatically.
 
-The API is part of [VAT Portal](https://vatportal.az/en), AMR Solutions' platform that connects ERPs to e-taxes.gov.az. No account yet? [Request access →](https://vatportal.az/en/contact)
+The API is part of [VAT Portal](https://vatportal.az/en), AMR Solutions' platform that connects ERPs to e-taxes.gov.az. No account yet? [Request access →](https://vatportal.az/en/contact) or call [(+994 50) 229 60 55](tel:+994502296055) · [About the e-taxes.gov.az API integration](https://vatportal.az/en/solutions/e-taxes-api-inteqrasiyasi)
 
 ---
 
@@ -198,6 +198,7 @@ Want to contribute an SDK? [Contact support](#support)
 - **Documentation Issues:** [Open an issue](#)
 - **API Support:** Contact your VatPortal account manager
 - **Technical Questions:** support@amr.az
+- **Sales and new integrations (phone):** [(+994 50) 229 60 55](tel:+994502296055)
 - **New customers:** [Request access at vatportal.az](https://vatportal.az/en/contact)
 
 ## 📄 License & Usage

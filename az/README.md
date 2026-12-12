@@ -4,7 +4,7 @@
 
 ERP sisteminizi birbaşa e-taxes.gov.az ilə birləşdirin. Qaimə-fakturaları yükləyin, elektron imzalayın və qaime nömrələrini avtomatik əldə edin.
 
-API AMR Solutions-ın ERP sistemlərini e-taxes.gov.az ilə birləşdirən platforması [VAT Portal](https://vatportal.az/az)-ın bir hissəsidir. Hesabınız yoxdur? [Demo istəyin →](https://vatportal.az/az/contact) · [e-taxes.gov.az API inteqrasiyası haqqında](https://vatportal.az/az/solutions/e-taxes-api-inteqrasiyasi)
+API AMR Solutions-ın ERP sistemlərini e-taxes.gov.az ilə birləşdirən platforması [VAT Portal](https://vatportal.az/az)-ın bir hissəsidir. Hesabınız yoxdur? [Demo istəyin →](https://vatportal.az/az/contact) və ya zəng edin: [(+994 50) 229 60 55](tel:+994502296055) · [e-taxes.gov.az API inteqrasiyası haqqında](https://vatportal.az/az/solutions/e-taxes-api-inteqrasiyasi)
 
 ---
 
@@ -198,6 +198,7 @@ SDK-ya töhfə vermək istəyirsiniz? [Dəstəklə əlaqə saxlayın](#dəstək)
 - **Sənədləşmə Problemləri:** [Problem yaradın](#)
 - **API Dəstəyi:** VatPortal hesab meneceri ilə əlaqə saxlayın
 - **Texniki Suallar:** support@amr.az
+- **Satış və yeni inteqrasiyalar (telefon):** [(+994 50) 229 60 55](tel:+994502296055)
 - **Yeni müştərilər:** [vatportal.az-da demo istəyin](https://vatportal.az/az/contact)
 
 ## 📄 Lisenziya və İstifadə
