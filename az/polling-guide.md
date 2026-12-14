@@ -224,9 +224,11 @@ Poll edərkən cavabdakı `status` sahəsini yoxlayın:
 |--------|--------|---------|
 | `1` | Proses işləyir | Poll etməyə davam edin |
 | `2` | Proses uğurla tamamlandı | Poll etməyi dayandırın - Uğur! |
-| `3` | Proses xətalarla tamamlandı | Poll etməyi dayandırın - Xəta təfərrüatlarını yoxlayın |
+| `3` | Proses xətalarla tamamlandı | Poll etməyi dayandırın - Xəta təfərrüatlarını yoxlayın, sonra [eyni sorğunu yenidən göndərin](#sorğunu-yenidən-göndərmək) |
 
 **Vacib:** Yalnız `2` və `3` terminal vəziyyətlərdir. Hər hansı digər status üçün poll etməyə davam edin.
+
+**Yalnız status `2` uğur deməkdir.** `stats` daxilindəki `invoice_signed: true` imzanın ASAN telefonunda (PIN2) təsdiqləndiyini göstərir. Bu, qaimənin e-taxes-da təsdiqləndiyi demək deyil: proses bundan sonra da status `3` ilə bitə bilər.
 
 ---
 
@@ -277,13 +279,14 @@ async function monitorForPIN2(procId) {
       // İstifadəçiyə telefonunu yoxlaması üçün bildiriş göndərin
       notifyUser('ASAN telefonunuzu yoxlayın və imzalamaq üçün PIN2 kodunu təsdiq edin');
 
-      // İmzalamanın nə vaxt edilməsini aşkar etmək üçün poll etməyə davam edin
+      // İmzanın telefonda nə vaxt təsdiqlənməsini aşkar etmək üçün poll etməyə davam edin
       while (!response.data.stats.invoice_signed) {
         await sleep(2000);
         response = await checkProcessStatus(procId);
       }
 
-      console.log('✅ Qaimələr imzalandı');
+      // Hələ son nəticə deyil: yalnız status 2 qaimənin e-taxes-da təsdiqləndiyini göstərir
+      console.log('✅ İmza telefonda təsdiqləndi');
       break;
     }
 
@@ -393,6 +396,65 @@ function sleep(ms) {
 
 ---
 
+## Sorğunu Yenidən Göndərmək
+
+Status `3` ilə bitən prosesi **eyni sorğunu**, eyni ERP qaimə ID-ləri ilə, proses status `2` ilə bitənə qədər yenidən göndərməklə həll edirsiniz.
+
+Yenidən göndərişdə portal əvvəlki göndərişin e-taxes-da yaratdığı qaralama qaiməni axtarır. Qaimə artıq imzalanıbsa, portal uğur bildirir; imzalanmayıbsa, portal onu imzalayır. Beləliklə, yenidən göndəriş ikinci qaimə yaratmır. Bir sorğuda yenidən göndərilən qaimələrlə yeni qaimələri qarışdırmaq olar.
+
+Yenidən göndəriş yeni proses kimi işləyir: onu adi qaydada poll edin. ASAN telefonu PIN təsdiqini yenidən istəyə bilər.
+
+Sorğu göndərəndə ala biləcəyiniz iki cavab:
+
+| Kod | Mənası | Nə etməli |
+|-----|--------|-----------|
+| `20` | Telefon Məşğuldur: bu ASAN İmza nömrəsində artıq proses gedir | Qaimələri işləyən proses bitdikdən sonra yenidən göndərin |
+| `17` | Qaimə artıq portalda var və ona imzalanmış qaimə əlavə olunub | Heç nə: bu qaimə hazırdır |
+
+E-taxes qaimə məlumatlarını rədd edibsə (məsələn, `etx_exception`-da yanlış VÖEN), əvvəlcə məlumatları düzəldin: eyni məlumatları yenidən göndərmək eyni cavabı verəcək.
+
+```javascript
+// Proses status 2 ilə bitənə qədər eyni sorğunu göndərin
+async function uploadUntilSuccess(request, maxSends = 3) {
+  for (let send = 1; send <= maxSends; send++) {
+    const response = await fetch('https://company.vatportal.az/api/inv/import_upload_invoices.php', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-vatpapikey': 'YOUR_TOKEN'
+      },
+      body: JSON.stringify(request) // eyni qaimələr, eyni ERP ID-ləri ilə
+    });
+    const result = await response.json();
+
+    if (result.err_code === 20) {
+      // Telefon Məşğuldur: işləyən prosesin bitməsini gözləyin, sonra yenidən göndərin
+      await sleep(60000);
+      continue;
+    }
+
+    if (result.err_code !== 0) {
+      // 17: qaimə imzalanmış qaiməsi ilə artıq portaldadır (hazırdır)
+      // Digər kodlar: sorğunu düzəldin (Xəta Kodlarına baxın)
+      return { success: false, errCode: result.err_code };
+    }
+
+    const finalStatus = await pollUntilComplete(result.data.id);
+
+    if (finalStatus.status === 2) {
+      return { success: true, data: finalStatus }; // yeganə uğur
+    }
+
+    // Status 3: eyni sorğunu yenidən göndərin
+    // (e-taxes qaimə məlumatlarını rədd edibsə, əvəzinə məlumatları düzəldin)
+  }
+
+  throw new Error('Yenidən göndərişdən sonra status 2 yoxdur: prosesi portalda yoxlayın');
+}
+```
+
+---
+
 ## Ən Yaxşı Təcrübələr
 
 ### ✅ EDİN
@@ -478,6 +540,8 @@ async function pollWithRetry(procId) {
 ## Performans Optimallaşdırması
 
 ### Dəstə Emalı
+
+Bir ASAN İmza nömrəsində eyni anda yalnız bir proses işləyə bilər: o işləyərkən eyni nömrə üçün yeni yükləmə `20` xətası (Telefon Məşğuldur) ilə rədd edilir. Bir neçə qaiməni bir sorğuya qoyun, proses işləyərkən gələn qaimələri isə növbəti sorğu ilə göndərin.
 
 Bir neçə dəstə yükləyərkən, bütün prosesləri eyni vaxtda poll etməyin:
 

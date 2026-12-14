@@ -150,7 +150,7 @@ curl -X DELETE https://company.vatportal.az/api/etx/delete \
 
 ```json
 {
-  "err_code": 20,
+  "err_code": 19,
   "err_msg": "Qaime not found or not in specified folder"
 }
 ```
@@ -235,9 +235,9 @@ curl -X GET https://company.vatportal.az/api/job/read_proc_status \
 |------------|-------------|----------|
 | 4 | Empty username or password | Provide valid credentials |
 | 5 | Invalid username or password | Check credentials |
-| 20 | Qaime not found or not in specified folder | Verify qaime numbers and `is_signed` parameter |
+| 19 | Qaime not found or not in specified folder | Verify qaime numbers and `is_signed` parameter |
 
-### Error Code 20: Qaime Not Found
+### Error Code 19: Qaime Not Found
 
 This error occurs when:
 - The qaime serie/number doesn't exist

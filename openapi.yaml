@@ -77,6 +77,19 @@ paths:
         5. Signing - Electronic signature (PIN2 required)
         6. Complete - Qaime number assigned
 
+        **Success:** Only process status `2` means success. `invoice_signed: true` means the
+        signature was confirmed on the ASAN phone (PIN2), not that the qaime was confirmed in e-taxes.
+
+        **One process per ASAN İmza number:** While a process runs on a number, a new request for the
+        same number is rejected with error `20` (Phone Busy). Send several invoices in one request;
+        invoices that arrive while a process runs go into the next request.
+
+        **Resending:** To settle a process that ended in status `3`, send the same request again
+        (same ERP invoice IDs) until the process ends in status `2`. The portal finds the draft qaime
+        from the earlier send, signs it if it is not signed yet, and reports success if it is, so no
+        second qaime is created. A request can mix resent invoices with new ones. Error `17` (duplicate)
+        is returned only for an invoice already in the portal with its signed qaime attached.
+
         **Recommended Polling:** Use progressive intervals (2s → 5s → 10s) for 3-5 minute operations.
 
         See the Polling Best Practices guide in the documentation for implementation details.
@@ -1129,7 +1142,7 @@ paths:
                 qaimeNotFound:
                   value:
                     res: 0
-                    err_code: 20
+                    err_code: 19
                     err_msg: "Qaime not found or not in specified folder"
 
   /job/read_proc_status:
@@ -1141,8 +1154,11 @@ paths:
         Monitor the status of asynchronous operations (import, upload, download, delete).
 
         **Status Codes:**
-        - `2` = Process completed successfully
-        - `3` = Process completed with errors
+        - `2` = Process completed successfully (the only success state)
+        - `3` = Process completed with errors. For an upload, send the same request again until it ends in `2`
+
+        `stats.invoice_signed: true` means the signature was confirmed on the ASAN phone, not that the
+        qaime was confirmed in e-taxes. Wait for status `2`.
 
         **Recommended Polling Strategy:**
         For 3-5 minute operations, use progressive intervals:
@@ -1298,7 +1314,7 @@ components:
       properties:
         id:
           type: string
-          description: Unique invoice ID from your ERP (min 7 chars)
+          description: Invoice ID from your ERP (min 7 chars). Keep the same ID when you resend an invoice
           minLength: 7
           example: "INV-2025-001"
         type:

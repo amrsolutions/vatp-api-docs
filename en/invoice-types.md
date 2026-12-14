@@ -182,11 +182,13 @@ curl -X POST https://company.vatportal.az/api/etx/import \
 
 **Monitor status after upload:**
 ```javascript
-// Check if invoice was approved
+// Only process status 2 means success
 const status = await getProcessStatus(processId);
-if (status.stats.invoice_signed) {
-  // Success - qaime generated
+if (status.status === 2) {
+  // Success - the signed qaime is confirmed in e-taxes
 }
+// status.stats.invoice_signed only means the signature was confirmed on the
+// ASAN phone; the process can still end in status 3 (then resend the request)
 ```
 
 ## API Endpoints Using Types/Statuses

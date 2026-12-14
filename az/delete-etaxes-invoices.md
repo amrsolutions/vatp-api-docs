@@ -150,7 +150,7 @@ curl -X DELETE https://company.vatportal.az/api/etx/delete \
 
 ```json
 {
-  "err_code": 20,
+  "err_code": 19,
   "err_msg": "Qaimə tapılmadı və ya göstərilən qovluqda deyil"
 }
 ```
@@ -235,9 +235,9 @@ curl -X GET https://company.vatportal.az/api/job/read_proc_status \
 |-----------|--------|------|
 | 4 | Boş istifadəçi adı və ya parol | Etibarlı icazə məlumatları təmin edin |
 | 5 | Yanlış istifadəçi adı və ya parol | İcazə məlumatlarını yoxlayın |
-| 20 | Qaimə tapılmadı və ya göstərilən qovluqda deyil | Qaime nömrələrini və `is_signed` parametrini yoxlayın |
+| 19 | Qaimə tapılmadı və ya göstərilən qovluqda deyil | Qaime nömrələrini və `is_signed` parametrini yoxlayın |
 
-### Xəta Kodu 20: Qaimə Tapılmadı
+### Xəta Kodu 19: Qaimə Tapılmadı
 
 Bu xəta baş verir:
 - Qaime seriya/nömrə mövcud deyil

@@ -2,6 +2,21 @@
 
 VatPortal API-nin bütün əhəmiyyətli dəyişiklikləri burada sənədləşdirilir.
 
+## Sənədləşmə Düzəlişləri - 2026-12-14
+
+Sənədləşmə indi API-nin necə işlədiyinə uyğundur.
+
+### Düzəldildi
+- **19 və 20 xəta kodlarının yeri dəyişik idi.** `19` "Qaimə Tapılmadı", `20` isə "Telefon Məşğuldur" deməkdir: bu ASAN İmza nömrəsində artıq proses gedir.
+- **17 xətası (təkrar qaimə)** yalnız portalda imzalanmış qaiməsi ilə artıq olan qaimə üçün qaytarılır. Eyni ERP qaimə ID-sini yenidən göndərmək özlüyündə xəta deyil.
+- **Yalnız proses statusu 2 uğur deməkdir.** `invoice_signed: true` imzanın ASAN telefonunda təsdiqləndiyini göstərir, qaimənin e-taxes-da təsdiqləndiyini yox. Qaimə Növləri səhifəsindəki nümunə bunun əksini deyirdi.
+
+### Əlavə Edildi
+- **Sorğunu yenidən göndərmək** status 3 ilə bitən prosesi həll edir: proses status 2 ilə bitənə qədər eyni sorğunu (eyni ERP qaimə ID-ləri ilə) göndərin. İkinci qaimə yaranmır. [Polling Ən Yaxşı Təcrübələri](./polling-guide.md#sorğunu-yenidən-göndərmək) və [Qaimələri İdxal və Yükləmək](./import-upload-invoices.md#sorğunu-yenidən-göndərmək) səhifələrinə baxın.
+- **Bir ASAN İmza nömrəsində bir proses** qaydası və bir neçə qaiməni bir sorğuda göndərmək tövsiyəsi.
+
+---
+
 ## [8.0] - 2025-08-07
 
 ### Əlavə Edildi

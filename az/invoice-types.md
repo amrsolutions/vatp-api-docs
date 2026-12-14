@@ -182,11 +182,13 @@ curl -X POST https://company.vatportal.az/api/etx/import \
 
 **Yükləmədən sonra statusu izləyin:**
 ```javascript
-// Qaimənin təsdiqlənib-təsdiqlənmədiyini yoxlayın
+// Yalnız proses statusu 2 uğur deməkdir
 const status = await getProcessStatus(processId);
-if (status.stats.invoice_signed) {
-  // Uğur - qaime yaradıldı
+if (status.status === 2) {
+  // Uğur - imzalanmış qaimə e-taxes-da təsdiqlənib
 }
+// status.stats.invoice_signed yalnız imzanın ASAN telefonunda təsdiqləndiyini
+// göstərir; proses yenə status 3 ilə bitə bilər (onda sorğunu yenidən göndərin)
 ```
 
 ## Növlər/Statuslar İstifadə Edən API Endpointləri

@@ -31,7 +31,7 @@ POST /api/inv/import_upload_invoices.php
 
 | Field | Type | Required | Default | Description |
 |-------|------|----------|---------|-------------|
-| `id` | string | Yes | auto | Unique invoice ID from your ERP (min 7 chars) |
+| `id` | string | Yes | auto | Invoice ID from your ERP (min 7 chars). Keep the same ID when you [resend](#resending-a-request) an invoice |
 | `type` | string | No | `"default"` | Invoice type: `default`, `avans`, `goodsTransfer` |
 | `with_agent` | boolean | No | `false` | Whether items managed by agent |
 | `transp_reg_number` | string | No | - | Transport registration number |
@@ -776,6 +776,7 @@ Upload multiple invoices in a single request for better performance:
 - Reduced API calls
 - Single process ID to monitor
 - Better performance for bulk operations
+- Fewer "Phone Busy" rejections: only one process can run per ASAN İmza number (see [One Process per ASAN Number](#one-process-per-asan-number))
 
 ## Error Responses
 
@@ -810,7 +811,8 @@ See [complete error codes →](./error-codes.md)
 | `6` | Invoices array is empty | Add at least one invoice |
 | `14` | Invoice validation error | Check invoice data |
 | `15` | ASAN number not assigned | Configure ASAN phone in portal |
-| `17` | Invoice ID already exists | Use unique invoice ID |
+| `17` | Invoice already in the portal with its signed qaime | Nothing to do for this invoice: it is done |
+| `20` | Phone Busy: a process is already running on this ASAN İmza number | Send the invoices with the next request, after the running process ends |
 
 ## Upload Flow
 
@@ -824,6 +826,30 @@ When `upload: true`, the process goes through these stages:
 6. **Complete** - Qaime number assigned
 
 Monitor progress using the [`GET /job/read_proc_status`](./polling-guide.md) endpoint. See [Polling Best Practices](./polling-guide.md) for recommended implementation.
+
+**Only process status 2 means success.** `invoice_signed: true` in the process stats means the signature was confirmed on the ASAN phone (PIN2), not that the qaime was confirmed in e-taxes. After signing, the portal looks for the signed qaime in e-taxes; the process ends in status 2 when it finds it.
+
+### One Process per ASAN Number
+
+Only one process can run on an ASAN İmza number at a time. While it runs, a new upload for the same number is rejected with error `20` (Phone Busy).
+
+- Send several invoices in one request (see [Example 10](#example-10-batch-upload---multiple-invoices)), not one request per invoice.
+- Invoices that arrive while a process is running go into the next request, sent after the running process ends.
+
+### Resending a Request
+
+Resending is how you settle a process that ended in status 3. Send the same request again, with the same ERP invoice IDs, until the process ends in status 2.
+
+On a resend the portal looks in e-taxes for the draft qaime that the earlier send created:
+
+- **Already signed:** the portal reports success.
+- **Not signed yet:** the portal signs it.
+
+So a resend does not create a second qaime. A request can mix resent invoices with new ones.
+
+An invoice that is already in the portal with its signed qaime attached is a real duplicate: for that invoice alone the portal returns error `17`, which means it is done. If e-taxes rejected the invoice data (for example an invalid VOEN in `etx_exception`), fix the data before you send it again.
+
+See [Polling Best Practices](./polling-guide.md#resending-a-request) for a code example.
 
 ## Notes
 

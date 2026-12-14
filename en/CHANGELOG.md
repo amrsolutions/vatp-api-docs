@@ -2,6 +2,21 @@
 
 All notable changes to VatPortal API are documented here.
 
+## Documentation Fixes - 2026-12-14
+
+The documentation now matches how the API works.
+
+### Fixed
+- **Error codes 19 and 20 were swapped.** `19` is "Qaime Not Found"; `20` is "Phone Busy": a process is already running on this ASAN İmza number.
+- **Error 17 (duplicate)** is returned only for an invoice that is already in the portal with its signed qaime attached. Sending the same ERP invoice ID again is not an error by itself.
+- **Only process status 2 means success.** `invoice_signed: true` means the signature was confirmed on the ASAN phone, not that the qaime was confirmed in e-taxes. The example in Invoice Types said otherwise.
+
+### Added
+- **Resending a request** settles a process that ended in status 3: send the same request (same ERP invoice IDs) until the process ends in status 2. No second qaime is created. See [Polling Best Practices](./polling-guide.md#resending-a-request) and [Import & Upload Invoices](./import-upload-invoices.md#resending-a-request).
+- **One process per ASAN İmza number**, with advice to send several invoices in one request.
+
+---
+
 ## [8.0] - 2025-08-07
 
 ### Added

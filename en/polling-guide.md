@@ -224,9 +224,11 @@ When polling, check the `status` field in the response:
 |--------|-------------|--------|
 | `1` | Process running | Continue polling |
 | `2` | Process completed successfully | Stop polling - Success! |
-| `3` | Process completed with errors | Stop polling - Check error details |
+| `3` | Process completed with errors | Stop polling - Check error details, then [resend the same request](#resending-a-request) |
 
 **Important:** Only `2` and `3` are terminal states. Keep polling for any other status.
+
+**Only status `2` means success.** `invoice_signed: true` in `stats` means the signature was confirmed on the ASAN phone (PIN2). It does not mean the qaime was confirmed in e-taxes: a process can still end in status `3` after it.
 
 ---
 
@@ -277,13 +279,14 @@ async function monitorForPIN2(procId) {
       // Notify user to check their phone
       notifyUser('Please check your ASAN phone and confirm PIN2 code to sign');
 
-      // Continue polling to detect when signing is done
+      // Continue polling to detect when the signature is confirmed on the phone
       while (!response.data.stats.invoice_signed) {
         await sleep(2000);
         response = await checkProcessStatus(procId);
       }
 
-      console.log('✅ Invoices signed');
+      // Not final yet: only status 2 means the qaime is confirmed in e-taxes
+      console.log('✅ Signature confirmed on the phone');
       break;
     }
 
@@ -384,6 +387,65 @@ function sleep(ms) {
 
 ---
 
+## Resending a Request
+
+A process that ends in status `3` is settled by sending **the same request again**, with the same ERP invoice IDs, until the process ends in status `2`.
+
+On a resend the portal looks in e-taxes for the draft qaime that the earlier send created. If it is already signed, the portal reports success; if not, the portal signs it. So a resend does not create a second qaime. A request can mix resent invoices with new ones.
+
+A resend runs as a new process: poll it as usual. The ASAN phone may ask for PIN confirmation again.
+
+Two answers you may get when you send a request:
+
+| Code | Meaning | What to do |
+|------|---------|------------|
+| `20` | Phone Busy: a process is already running on this ASAN İmza number | Send the invoices again after the running process ends |
+| `17` | The invoice is already in the portal with its signed qaime attached | Nothing: that invoice is done |
+
+If e-taxes rejected the invoice data (for example an invalid VOEN in `etx_exception`), fix the data first: sending the same data again gives the same answer.
+
+```javascript
+// Send the same request until the process ends in status 2
+async function uploadUntilSuccess(request, maxSends = 3) {
+  for (let send = 1; send <= maxSends; send++) {
+    const response = await fetch('https://company.vatportal.az/api/inv/import_upload_invoices.php', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-vatpapikey': 'YOUR_TOKEN'
+      },
+      body: JSON.stringify(request) // the same invoices, with the same ERP IDs
+    });
+    const result = await response.json();
+
+    if (result.err_code === 20) {
+      // Phone Busy: wait for the running process to end, then send again
+      await sleep(60000);
+      continue;
+    }
+
+    if (result.err_code !== 0) {
+      // 17: the invoice is already in the portal with its signed qaime (done)
+      // Other codes: fix the request (see Error Codes)
+      return { success: false, errCode: result.err_code };
+    }
+
+    const finalStatus = await pollUntilComplete(result.data.id);
+
+    if (finalStatus.status === 2) {
+      return { success: true, data: finalStatus }; // the only success
+    }
+
+    // Status 3: send the same request again
+    // (if e-taxes rejected the invoice data, fix the data instead)
+  }
+
+  throw new Error('No status 2 after resending: check the process in the portal');
+}
+```
+
+---
+
 ## Best Practices
 
 ### ✅ DO
@@ -470,6 +532,8 @@ async function pollWithRetry(procId) {
 ## Performance Optimization
 
 ### Batch Processing
+
+Only one process can run on an ASAN İmza number at a time: while it runs, a new upload for the same number is rejected with error `20` (Phone Busy). Put several invoices in one request, and send invoices that arrive while a process runs in the next request.
 
 When uploading multiple batches, don't poll all processes simultaneously:
 

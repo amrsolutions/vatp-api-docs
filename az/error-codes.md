@@ -18,8 +18,21 @@ Bu xətalar bütün endpointlər üçün tətbiq olunur:
 | `10,11,12,16` | Daxili Server Xətası | Sistem xətası | Yenidən cəhd edin və ya dəstəklə əlaqə saxlayın |
 | `14` | Qaimə Validasiya Xətası | Bir və ya daha çox qaimə yanlışdır | Cavabda ətraflı xətalara baxın |
 | `15` | ASAN Nömrəsi Yoxdur | İstifadəçinin konfiqurasiya olunmuş ASAN telefonu yoxdur | Portalda ASAN nömrəsi əlavə edin |
-| `17` | Təkrar Qaimə ID | Bu ID ilə qaimə mövcuddur | Unikal qaimə ID istifadə edin |
-| `20` | Qaime Tapılmadı | Qaime mövcud deyil və ya səhv qovluq | Qaime nömrəsini və qovluğu yoxlayın |
+| `17` | Təkrar Qaimə | Qaimə artıq portalda var və ona imzalanmış qaimə əlavə olunub | Heç nə etmək lazım deyil: bu qaimə hazırdır. Onu yenidən göndərməyin |
+| `19` | Qaimə Tapılmadı | Qaimə mövcud deyil və ya səhv qovluqdadır | Qaimə nömrəsini və qovluğu yoxlayın |
+| `20` | Telefon Məşğuldur | Bu ASAN İmza nömrəsində artıq proses gedir | Bu qaimələri işləyən proses bitdikdən sonra növbəti sorğu ilə göndərin |
+
+### Xəta 17: Nə Təkrar Sayılır
+
+Eyni ERP qaimə ID-sini yenidən göndərmək özlüyündə xəta **deyil**. Status 3 ilə bitən prosesi məhz belə həll edirsiniz ([Sorğunu Yenidən Göndərmək](./polling-guide.md#sorğunu-yenidən-göndərmək) bölməsinə baxın).
+
+Qaimə yalnız portalda **imzalanmış qaiməsi əlavə olunmuş halda** artıq mövcud olduqda təkrar sayılır. Yalnız bu halda və yalnız həmin qaimə üçün təkrar göndəriş 17 xətasını qaytarır.
+
+### Xəta 20: Bir ASAN İmza Nömrəsində Bir Proses
+
+Bir ASAN İmza nömrəsində eyni anda yalnız bir proses işləyə bilər. O işləyərkən eyni nömrə üçün yeni sorğu 20 xətası ilə rədd edilir. Bir neçə qaiməni bir sorğuda göndərin, proses işləyərkən gələn qaimələri isə növbəti sorğuya qoyun.
+
+**Qeyd:** Aşağıdakı qaimə səviyyəli kodlar ayrı siyahıdır. `data.invoices` daxilində `20` "Telefon Məşğuldur" yox, "VÖEN mövcud deyil" deməkdir.
 
 ## Qaimə Səviyyəli Xətalar (err_code: 14)
 
@@ -168,6 +181,23 @@ Bu xətalar ayrı-ayrı sətir məhsulları ilə problemləri göstərir:
 }
 ```
 
+### Ssenarı 3: Proses Xətaları
+
+**Proses statusunda xəta:**
+```json
+{
+  "status": 3,
+  "status_desc": "Process Finalized With Error",
+  "stats": {
+    "etx_exception": ["Invalid VOEN: 1111111111"]
+  }
+}
+```
+
+**Qeyd:** Bu validasiya xətası (err_code 14) deyil. Qaimə strukturu düzgün idi, lakin e-taxes onu biznes səbəblərinə görə rədd etdi (məs., e-taxes sistemində yanlış VÖEN).
+
+**Nə etməli:** E-taxes, buradakı kimi, qaimə məlumatlarını rədd edibsə, əvvəlcə məlumatları düzəldin: eyni məlumatları yenidən göndərmək eyni cavabı verəcək. Əks halda proses status 2 ilə bitənə qədər eyni sorğunu yenidən göndərin ([Sorğunu Yenidən Göndərmək](./polling-guide.md#sorğunu-yenidən-göndərmək) bölməsinə baxın). Status 3 qaimələr imzalandıqdan sonra da gələ bilər (`invoice_signed: true`); təkrar göndəriş onu ikinci qaimə yaratmadan həll edir.
+
 ## Debaq Məsləhətləri
 
 ### 1. Cavab Strukturunu Yoxlayın
@@ -246,10 +276,14 @@ if (errors.length > 0) {
 
 ### Təkrar Cəhd Oluna Bilən Xətalar
 - **10, 11, 12, 16** - Server xətası → Gecikmə ilə yenidən cəhd edin
+- **20** - Telefon məşğuldur → Qaimələri işləyən proses bitdikdən sonra növbəti sorğu ilə göndərin
 
 ### Müştəri Xətaları (Kodu Düzəldin)
 - **1, 2, 3** - Sorğu formatı → Sorğu strukturunu düzəldin
 - **4, 6** - Məlumat çatışmır → Tələb olunan sahələri əlavə edin
+
+### Artıq Hazırdır
+- **17** - Təkrar qaimə → Qaimə imzalanmış qaiməsi ilə artıq portaldadır; onun üçün başqa heç nə etmək lazım deyil
 
 ## Köməyə ehtiyacınız var?
 

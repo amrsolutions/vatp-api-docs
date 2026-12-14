@@ -18,8 +18,21 @@ These errors apply to all endpoints:
 | `10,11,12,16` | Internal Server Error | System error | Retry or contact support |
 | `14` | Invoice Validation Error | One or more invoices invalid | See detailed errors in response |
 | `15` | Missing ASAN Number | User has no ASAN phone configured | Add ASAN number in portal |
-| `17` | Duplicate Invoice ID | Invoice with this ID exists | Use unique invoice ID |
-| `20` | Qaime Not Found | Qaime doesn't exist or wrong folder | Verify qaime number and folder |
+| `17` | Duplicate Invoice | The invoice is already in the portal with its signed qaime attached | Nothing to do: this invoice is done. Don't send it again |
+| `19` | Qaime Not Found | Qaime doesn't exist or wrong folder | Verify qaime number and folder |
+| `20` | Phone Busy | A process is already running on this ASAN İmza number | Send these invoices with the next request, after the running process ends |
+
+### Error 17: What Counts as a Duplicate
+
+Sending the same ERP invoice ID again is **not** an error by itself. It is how you settle a process that ended in status 3 (see [Resending a Request](./polling-guide.md#resending-a-request)).
+
+An invoice is a duplicate only when it already exists in the portal **with its signed qaime attached**. Only then, and only for that invoice, does sending it again return error 17.
+
+### Error 20: One Process per ASAN İmza Number
+
+Only one process can run on an ASAN İmza number at a time. While it runs, a new request for the same number is rejected with error 20. Send several invoices in one request, and put invoices that arrive while a process runs into the next request.
+
+**Note:** The invoice-level codes below are a separate list. Inside `data.invoices`, `20` means "VOEN not present", not "Phone Busy".
 
 ## Invoice-Level Errors (err_code: 14)
 
@@ -205,6 +218,8 @@ These errors indicate problems with individual line items:
 
 **Note:** This is NOT a validation error (err_code 14). The invoice structure was correct, but e-taxes rejected it for business reasons (e.g., invalid VOEN in e-taxes system).
 
+**What to do:** If e-taxes rejected the invoice data, as here, fix the data first: sending the same data again gives the same answer. Otherwise send the same request again until the process ends in status 2 (see [Resending a Request](./polling-guide.md#resending-a-request)). A status 3 can also come after the invoices were signed (`invoice_signed: true`); resending settles it without creating a second qaime.
+
 ## Debugging Tips
 
 ### 1. Check Response Structure
@@ -320,10 +335,14 @@ async function callVatPortalAPI(endpoint, payload) {
 
 ### Retryable Errors
 - **10, 11, 12, 16** - Server error → Retry with backoff
+- **20** - Phone busy → Send the invoices with the next request, after the running process ends
 
 ### Client Errors (Fix Code)
 - **1, 2, 3** - Request format → Fix request structure
 - **4, 6** - Missing data → Add required fields
+
+### Already Done
+- **17** - Duplicate → The invoice is already in the portal with its signed qaime; nothing more to do for it
 
 ## Need Help?
 

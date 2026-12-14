@@ -31,7 +31,7 @@ POST /api/inv/import_upload_invoices.php
 
 | Sahə | Növ | Tələb olunur | Standart | Təsvir |
 |------|-----|--------------|----------|--------|
-| `id` | string | Bəli | avto | ERP-nizdən unikal qaimə ID (min 7 simvol) |
+| `id` | string | Bəli | avto | ERP-nizdəki qaimə ID-si (min 7 simvol). Qaiməni [yenidən göndərəndə](#sorğunu-yenidən-göndərmək) eyni ID-ni saxlayın |
 | `type` | string | Xeyr | `"default"` | Qaimə növü: `default`, `avans`, `goodsTransfer` |
 | `main_info` | string | Bəli | - | Əsas təsvir |
 | `seller` | string | Bəli | - | Satıcı VÖEN (10 rəqəm) |
@@ -752,6 +752,7 @@ Daha yaxşı performans üçün bir sorğuda çoxlu qaimə yükləyin:
 - Azaldılmış API çağırışları
 - İzləmək üçün vahid proses ID
 - Toplu əməliyyatlar üçün daha yaxşı performans
+- "Telefon Məşğuldur" rəddləri azalır: bir ASAN İmza nömrəsində yalnız bir proses işləyə bilər ([Bir ASAN Nömrəsində Bir Proses](#bir-asan-nömrəsində-bir-proses) bölməsinə baxın)
 
 ## Xəta Cavabları
 
@@ -772,6 +773,17 @@ Massiv `[37, 43]` bu xüsusi qaimə üçün xəta kodlarını ehtiva edir:
 
 [Tam xəta kodlarına baxın →](./error-codes.md)
 
+### Ümumi Xətalar
+
+| Kod | Təsvir | Həll |
+|-----|--------|------|
+| `5` | Yanlış istifadəçi adı/parol | İcazə məlumatlarını yoxlayın |
+| `6` | Qaimələr massivi boşdur | Ən azı bir qaimə əlavə edin |
+| `14` | Qaimə validasiya xətası | Qaimə məlumatlarını yoxlayın |
+| `15` | ASAN nömrəsi təyin edilməyib | Portalda ASAN telefonunu konfiqurasiya edin |
+| `17` | Qaimə imzalanmış qaiməsi ilə artıq portaldadır | Bu qaimə üçün heç nə etmək lazım deyil: o hazırdır |
+| `20` | Telefon Məşğuldur: bu ASAN İmza nömrəsində artıq proses gedir | Qaimələri işləyən proses bitdikdən sonra növbəti sorğu ilə göndərin |
+
 ## Yükləmə Axını
 
 `upload: true` olduqda, proses bu mərhələlərdən keçir:
@@ -784,6 +796,30 @@ Massiv `[37, 43]` bu xüsusi qaimə üçün xəta kodlarını ehtiva edir:
 6. **Tamamlama** - Qaime nömrəsi təyin edilir
 
 [`GET /job/read_proc_status`](./polling-guide.md) endpointindən istifadə edərək tərəqqini izləyin. Tövsiyə olunan tətbiq üçün [Polling Ən Yaxşı Təcrübələri](./polling-guide.md) baxın.
+
+**Yalnız proses statusu 2 uğur deməkdir.** Proses statistikasındakı `invoice_signed: true` imzanın ASAN telefonunda (PIN2) təsdiqləndiyini göstərir, qaimənin e-taxes-da təsdiqləndiyini yox. İmzadan sonra portal imzalanmış qaiməni e-taxes-da axtarır; onu tapanda proses status 2 ilə bitir.
+
+### Bir ASAN Nömrəsində Bir Proses
+
+Bir ASAN İmza nömrəsində eyni anda yalnız bir proses işləyə bilər. O işləyərkən eyni nömrə üçün yeni yükləmə `20` xətası (Telefon Məşğuldur) ilə rədd edilir.
+
+- Hər qaimə üçün ayrı sorğu yox, bir neçə qaiməni bir sorğuda göndərin ([Nümunə 10](#nümunə-10-toplu-yükləmə---çoxlu-qaimələr) bölməsinə baxın).
+- Proses işləyərkən gələn qaimələri növbəti sorğuya qoyun və onu işləyən proses bitdikdən sonra göndərin.
+
+### Sorğunu Yenidən Göndərmək
+
+Status 3 ilə bitən prosesi yenidən göndərişlə həll edirsiniz. Proses status 2 ilə bitənə qədər eyni sorğunu, eyni ERP qaimə ID-ləri ilə yenidən göndərin.
+
+Yenidən göndərişdə portal əvvəlki göndərişin e-taxes-da yaratdığı qaralama qaiməni axtarır:
+
+- **Artıq imzalanıb:** portal uğur bildirir.
+- **Hələ imzalanmayıb:** portal onu imzalayır.
+
+Beləliklə, yenidən göndəriş ikinci qaimə yaratmır. Bir sorğuda yenidən göndərilən qaimələrlə yeni qaimələri qarışdırmaq olar.
+
+Portalda imzalanmış qaiməsi ilə artıq olan qaimə həqiqi təkrardır: yalnız həmin qaimə üçün portal `17` xətasını qaytarır, yəni o hazırdır. E-taxes qaimə məlumatlarını rədd edibsə (məsələn, `etx_exception`-da yanlış VÖEN), yenidən göndərməzdən əvvəl məlumatları düzəldin.
+
+Kod nümunəsi üçün [Polling Ən Yaxşı Təcrübələri](./polling-guide.md#sorğunu-yenidən-göndərmək) bölməsinə baxın.
 
 ## Qeydlər
 
