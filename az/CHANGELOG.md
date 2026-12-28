@@ -4,13 +4,14 @@ VatPortal API-nin bütün əhəmiyyətli dəyişiklikləri burada sənədləşdi
 
 ## [9.1] - 2026-12-28
 
-Sənədləşmə indi Portal API təlimatının 9.1 versiyasına uyğundur. **İnteqrasiyanızı ⚠️ ilə işarələnmiş bəndlər üzrə yoxlayın.**
+Sənədləşmə indi Portal API təlimatının 9.1 versiyasına uyğundur. **İnteqrasiyanızı ⚠️ ilə işarələnmiş bəndlər üzrə yoxlayın.** Onlar əvvəlki sənədlərdəki səhvləri düzəldir. Bu bəndlərdə API-nin özü dəyişməyib.
 
 ### Dəyişdirildi
-- ⚠️ **Bütün oxuma və silmə endpointləri `POST` istifadə edir:** `/inv/read_invoices`, `/etx/read_invoices`, `/job/read_proc_status`, `/job/read_proc_data`, `/inv/delete` və `/etx/delete`. Yalnız `/auth/reset_start.php` üçün `GET` lazımdır.
-- ⚠️ `/etx/delete` sorğusunda **`Is_signed`** böyük **I** ilə yazılır. Böyük və kiçik hərflər fərqlənir.
+- ⚠️ **Bütün oxuma və silmə endpointləri `POST` istifadə edir:** `/inv/read_invoices`, `/etx/read_invoices`, `/job/read_proc_status`, `/job/read_proc_data`, `/inv/delete` və `/etx/delete`. Yalnız `/auth/reset_start.php` üçün `GET` lazımdır. Başqa metod `1` xətasını qaytarır.
+- ⚠️ `/etx/delete` sorğusunda **`Is_signed`** böyük **I** ilə yazılır. `is_signed` xəta vermədən nəzərə alınmır və sorğu qaralamaları axtarır.
 - ⚠️ **`/etx/read_invoices` üçün `phone` bütün hesablarda məcburidir**, səhifə parametri isə `from` yox, `page`-dir.
-- ⚠️ **Məxfi API açarı giriş tokeni deyil.** Açarı portalda təyin edin, onunla [token alın](./authentication.md#api-tokeninizi-əldə-etmək) və `x-vatpapikey` başlığında yalnız tokeni göndərin.
+- ⚠️ **Məxfi API açarı giriş tokeni deyil.** Açarı portalda təyin edin, onunla [token alın](./authentication.md#api-tokeninizi-əldə-etmək) və `x-vatpapikey` başlığında yalnız tokeni göndərin. Açarın özü `5` xətasını qaytarır.
+- ⚠️ **`/etx/delete` yalnız e-taxes-dan silir.** Qaimə portalda göndərilməmiş və imzalanmamış vəziyyətdə qalır. Siyahı bütöv yoxlanılır, amma başlamış proses yarımçıq qala bilər. Ona görə nəticəsini yoxlayın. [Silmədən sonra](./delete-etaxes-invoices.md#silmədən-sonra) bölməsinə baxın.
 - ⚠️ **17 xətası** həmişə qaimənin imzalandığını göstərmir. Quraşdırmanızdan asılı olaraq, bir mövcud ERP ID bütün sorğunun rədd edilməsinə səbəb ola bilər. [Xəta 17](./error-codes.md#xəta-17-qaimə-artıq-portaldadır) bölməsinə baxın.
 - **Yenidən göndərmə:** əvvəlcə hər qaimənin imzasını yoxlayın, sonra yalnız imzalanmamış qaimələri eyni ERP ID-ləri ilə göndərin. Bu, 2026-12-14 tarixli "status 2-yə qədər yenidən göndərin" tövsiyəsini əvəz edir.
 - **`err_code: 14`** hər qaimə üçün bir cüt kod qaytarır: `[qaimə kodu, məhsul kodu]`.
@@ -214,7 +215,7 @@ Köhnə metod hələ də işləyir, lakin token daha təhlükəsizdir.
 Gələcək versiyalar üçün təklifləriniz var?
 
 - Hesab meneceri ilə əlaqə saxlayın
-- Email: support@amrsolutions.az
+- Email: support@amr.az
 - Portalda bəyənmə/bəyənməmə düymələrindən istifadə edin
 
 ---

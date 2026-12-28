@@ -4,13 +4,14 @@ All notable changes to VatPortal API are documented here.
 
 ## [9.1] - 2026-12-28
 
-The documentation now follows version 9.1 of the Portal API guide. **Check your integration against the points marked with ⚠️.**
+The documentation now follows version 9.1 of the Portal API guide. **Check your integration against the points marked with ⚠️.** They correct mistakes in the older documentation. The API itself did not change in these points.
 
 ### Changed
-- ⚠️ **All reading and deleting endpoints use `POST`:** `/inv/read_invoices`, `/etx/read_invoices`, `/job/read_proc_status`, `/job/read_proc_data`, `/inv/delete` and `/etx/delete`. Only `/auth/reset_start.php` uses `GET`.
-- ⚠️ **`Is_signed`** in `/etx/delete` is written with a capital **I**. The letter case matters.
+- ⚠️ **All reading and deleting endpoints use `POST`:** `/inv/read_invoices`, `/etx/read_invoices`, `/job/read_proc_status`, `/job/read_proc_data`, `/inv/delete` and `/etx/delete`. Only `/auth/reset_start.php` uses `GET`. Any other method returns error `1`.
+- ⚠️ **`Is_signed`** in `/etx/delete` is written with a capital **I**. `is_signed` is ignored without an error, and the request looks for drafts.
 - ⚠️ **`/etx/read_invoices` needs `phone` for every account**, and the page parameter is `page`, not `from`.
-- ⚠️ **The secret API key is not the access token.** Set the key in the portal, use it to [get a token](./authentication.md#getting-your-api-token), and send only the token in `x-vatpapikey`.
+- ⚠️ **The secret API key is not the access token.** Set the key in the portal, use it to [get a token](./authentication.md#getting-your-api-token), and send only the token in `x-vatpapikey`. The key itself returns error `5`.
+- ⚠️ **`/etx/delete` deletes from e-taxes only.** The qaime stays in the portal as unsubmitted and unsigned. The list is checked as a whole, but a started process can still fail partway, so check its result. See [After the Deletion](./delete-etaxes-invoices.md#after-the-deletion).
 - ⚠️ **Error 17** does not always mean that an invoice is signed. Depending on your installation, one existing ERP ID can reject the whole request. See [Error 17](./error-codes.md#error-17-already-in-the-portal).
 - **Resending:** check each invoice's signature first, then resend only the unsigned invoices with the same ERP IDs. This replaces the advice of 2026-12-14 to resend until status 2.
 - **`err_code: 14`** returns a pair for each invoice: `[invoice code, item code]`.
@@ -327,7 +328,7 @@ Old method still works but token is more secure.
 Have suggestions for future versions?
 
 - Contact your account manager
-- Email: support@amrsolutions.az
+- Email: support@amr.az
 - Use the thumbs down/up buttons in portal
 
 ---

@@ -12,7 +12,7 @@ VatPortal API xəta kodlarına və onların həlli üçün tam bələdçi.
 | `2` | Yanlış Content-Type | Sorğu gövdəsi `application/json` deyil | `Content-Type: application/json` təyin edin |
 | `3` | Kök Elementlər Çatışmır | Məcburi sahə yoxdur və ya JSON yanlışdır | Sorğu strukturunu yoxlayın |
 | `4` | Boş İcazə Məlumatları | İstifadəçi adı və ya parol boşdur, yaxud `procId` yanlışdır | İcazə məlumatlarını və müsbət `procId` göndərin |
-| `5` | Yanlış İcazə Məlumatları | Giriş alınmadı | İstifadəçi adı və parolu və ya giriş tokenini yoxlayın |
+| `5` | Yanlış İcazə Məlumatları | Giriş alınmadı | İstifadəçi adı və parolu və ya giriş tokenini yoxlayın. `x-vatpapikey` başlığında məxfi API açarı göndərildikdə də bu xəta qaytarılır |
 | `6` | Boş Siyahı | Qaimə yoxdur, axtarış meyarı çatışmır və ya tarix aralığı yanlışdır | Qaimələri, ID-ləri və ya hər iki tarixi əlavə edin |
 | `7` | Şirkət Tapılmadı | Portal şirkəti tapmadı | Subdomeni və hesabı yoxlayın |
 | `8` | Şirkətə Giriş Hüququ Yoxdur | Hesabınızın `phone` ilə seçilən şirkətə giriş hüququ yoxdur | Şirkətin hesabınızda qeydiyyatdan keçdiyini yoxlayın |
@@ -29,12 +29,12 @@ VatPortal API xəta kodlarına və onların həlli üçün tam bələdçi.
 
 ### Xəta 17: Qaimə Artıq Portaldadır
 
-17 xətası yeni proses başlatmır. Quraşdırmanızdan asılı olaraq, onun iki mənası ola bilər:
+17 xətası yeni proses başlatmır. Onun iki mənası ola bilər. Hansının aid olduğu quraşdırmanızdan asılıdır, bəzi quraşdırmalarda isə sorğudan sorğuya dəyişə bilər:
 
 - sorğudakı **hər** qaimə artıq imzalanıb, və ya
 - sorğudakı ERP ID-lərdən **ən azı biri** artıq portaldadır və imzalanmamış ola bilər. Bu halda yeni qaimələr də daxil olmaqla bütün sorğu rədd edilir.
 
-Ona görə 17 kodunu imzanın sübutu hesab etməyin. [Hər qaimənin imzasını yoxlayın](./polling-guide.md#hər-qaimənin-imzasını-yoxlayın), sonra yalnız çatışmayan qaimələri göndərin. Sizə hansı halın aid olduğunu bilmirsinizsə, support@amr.az ünvanına yazın.
+Ona görə 17 kodunu imzanın sübutu hesab etməyin. [Hər qaimənin imzasını yoxlayın](./polling-guide.md#hər-qaimənin-imzasını-yoxlayın), sonra yalnız çatışmayan qaimələri göndərin. Kodunuz hər iki halı nəzərə almalıdır.
 
 ### Xəta 20: Bir ASAN İmza Nömrəsində Bir Proses
 

@@ -4,13 +4,14 @@
 
 ## Ümumi Baxış
 
-VatPortal API sizə həm portaldan, həm də e-taxes.gov.az sistemindən qaimələri silməyə imkan verir. Bu, qaralama statusunda olan və ya imzalanmış və qarşı tərəfin təsdiqini gözləyən qaimələri silən güclü əməliyyatdır.
+Bu endpoint qaimələri e-taxes.gov.az-dan silir. Qaralamalar və qarşı tərəfin təsdiqini hələ gözləyən imzalanmış qaimələr silinə bilər. Qaimə portalda qalır və yenidən göndərilməmiş, imzalanmamış vəziyyətə qayıdır.
 
 ## Vacib Qeydlər
 
 ⚠️ **Kritik Xəbərdarlıqlar:**
-- Bu əməliyyat qaimələri **HƏM** portaldan, **HƏM də** e-taxes.gov.az-dan silir
-- Silmə **hamısı-və-ya-heç biri** prinsipi ilə işləyir - ya sorğudakı bütün qaimələr silinir, ya da heç biri
+- Qaimə **yalnız e-taxes.gov.az-dan** silinir. Onu portaldan da silmək üçün [Silmədən sonra](#silmədən-sonra) bölməsinə baxın
+- Sorğu bütöv yoxlanılır: bir qaiməni silmək mümkün deyilsə, silmə başlamır
+- Proses başladıqdan sonra yarımçıq qala bilər. [Qaimələrin bir hissəsi silindikdə](#qaimələrin-bir-hissəsi-silindikdə) bölməsinə baxın
 - Yalnız xüsusi qaimə statusları silinə bilər (aşağıya baxın)
 - Bu əməliyyat tamamlandıqdan sonra **geri qaytarıla bilməz**
 - Silmə gedişatını izləmək üçün proses ID qaytarır
@@ -39,7 +40,7 @@ Siz **silə bilməzsiniz** qaimələri ki:
 | Xüsusiyyət | `/api/etx/delete` | `/api/inv/delete` |
 |------------|-------------------|-------------------|
 | **Qaimələri müəyyənləşdirir** | Qaime seriya/nömrə | ERP ID |
-| **Silinir** | Portal + E-taxes | Yalnız portal |
+| **Haradan silir** | Yalnız e-taxes | Yalnız portal |
 | **İmzalanmış qaimələri silə bilər** | ✅ Bəli (təsdiq gözləyirsə) | ❌ Xeyr |
 | **Qaralama qaimələri silə bilər** | ✅ Bəli | ✅ Yalnız e-taxes-a yüklənməyibsə |
 | **Proses ID qaytarır** | ✅ Bəli (asinxron əməliyyat) | ❌ Xeyr (birbaşa) |
@@ -78,7 +79,7 @@ POST https://<company>.vatportal.az/api/etx/delete
 
 ### Is_signed Parametri
 
-Böyük və kiçik hərflər fərqlənir: `Is_signed` sahəsini böyük **I** ilə yazın. Başqa cür yazılsa, standart dəyər tətbiq olunur.
+Böyük və kiçik hərflər fərqlənir: `Is_signed` sahəsini böyük **I** ilə yazın. Başqa cür yazılsa, məsələn `is_signed`, sahə xəta vermədən nəzərə alınmır və standart dəyər (qaralamalar) tətbiq olunur.
 
 - `false` (standart) - Qaimələr **qaralama** qovluğundadır
 - `true` - Qaimələr **göndərilmiş** qovluğundadır (imzalanmış, təsdiq gözləyir)
@@ -264,24 +265,27 @@ Portalın tapdığı silinə bilən qaimələrin sayı siyahınızdakı saydan f
 3. Portalda qaimə statusunu yoxlayın
 4. Massivdəki bütün qaimələrin eyni qovluqda olduğuna əmin olun
 
-### Hamısı-və-ya-Heç Biri Silmə
+### Qaimələrin bir hissəsi silindikdə
 
-**Vacib:** Silmə əməliyyatı tranzaksiyalıdır. Əgər `serialNumbers` massivindəki HƏR HANS BİR qaimə silinə bilmirsə:
-- **HEÇ BİR qaimə** silinməyəcək
-- Bütün sorğu uğursuz olacaq
-- Xəta kodu problemi göstərəcək
+**Proses başlamazdan əvvəl** portal bütün siyahını yoxlayır. Bir nömrə tapılmırsa, silinə bilmirsə və ya digər qovluqdadırsa, sorğu xəta qaytarır və heç nə silinmir:
 
 ```json
-// Nümunə: Bir yanlış qaimə hamısının uğursuz olmasına səbəb olur
 {
   "serialNumbers": [
-    "AA2501 10000001",  // ✅ Etibarlı, silinə bilər
-    "AA2501 10000002",  // ✅ Etibarlı, silinə bilər
-    "XX9999 99999999"   // ❌ Etibarsız - bütün sorğu uğursuz olur
+    "AA2501 10000001",  // silinə bilər
+    "AA2501 10000002",  // silinə bilər
+    "XX9999 99999999"   // tapılmadı: bütün sorğu rədd edilir
   ]
 }
-// Nəticə: Qaimələrin HEÇ BİRİ silinmir
 ```
+
+**Proses başladıqdan sonra** belə zəmanət yoxdur. Onun son statusunu həmişə yoxlayın. Proses `3` statusu ilə bitibsə, qaimələrin bir hissəsi artıq silinmiş ola bilər. Sorğunu təkrar göndərməzdən əvvəl hər qaiməni yoxlayın.
+
+## Silmədən sonra
+
+Qaimə portalda göndərilməmiş və imzalanmamış vəziyyətdə qalır. Quraşdırmanızdan asılı olaraq, ona bağlı ERP qaiməsi də ilkin vəziyyətə qayıdır.
+
+Onu portaldan da həmişəlik silmək üçün ERP ID ilə [`/api/inv/delete`](./import-upload-invoices.md#göndərilməmiş-qaimələri-silmək) sorğusunu göndərin.
 
 ---
 
@@ -393,7 +397,7 @@ POST /api/inv/delete
 }
 ```
 
-### Sonra (Portal + E-taxes)
+### Sonra (E-taxes)
 
 ```json
 POST /api/etx/delete
@@ -409,7 +413,7 @@ POST /api/etx/delete
 1. ERP ID əvəzinə qaime seriya/nömrə istifadə edin
 2. Qaimələrin imzalanıb-imzalanmadığını göstərin
 3. Proses ID istifadə edərək izləyin
-4. Yalnız portaldan deyil, e-taxes-dan da silir
+4. E-taxes-dan silir. Qaimə portalda göndərilməmiş vəziyyətdə qalır
 
 ---
 

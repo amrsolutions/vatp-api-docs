@@ -7,7 +7,7 @@ info:
     ## Features
     - Import and upload invoices to e-taxes.gov.az
     - Download invoices from e-taxes.gov.az
-    - Delete invoices from portal and e-taxes
+    - Delete invoices from e-taxes or from the portal
     - Monitor asynchronous process status
     - Support for both enterprise and partner integrations
 
@@ -92,7 +92,7 @@ paths:
         invoices again with the same ERP invoice IDs. The portal continues with the draft qaime from the
         earlier send, so no second qaime is created. A request can mix resent invoices with new ones.
         Error `17` means that the invoices, or at least one of them, are already in the portal. It is not
-        proof of a signature: on some installations one existing ID rejects the whole request.
+        proof of a signature: one existing ID can reject the whole request, depending on the installation.
 
         **Recommended Polling:** Use progressive intervals (2s → 5s → 10s) for 3-5 minute operations.
 
@@ -1165,13 +1165,15 @@ paths:
     post:
       tags:
         - E-taxes
-      summary: Delete invoices from e-taxes and portal
+      summary: Delete invoices from e-taxes
       description: |
-        Delete invoices (qaimes) from BOTH the portal and e-taxes.gov.az system.
+        Delete qaimes from e-taxes.gov.az. The qaime stays in the portal and becomes unsubmitted and
+        unsigned again. To delete it from the portal too, call `/inv/delete` with the ERP ID.
 
         **⚠️ Critical Warnings:**
-        - Deletes from BOTH portal and e-taxes
-        - All-or-nothing operation
+        - Deletes from e-taxes only
+        - The list is checked as a whole: if one qaime can't be deleted, the deletion doesn't start
+        - A started process can still fail partway, so check its final status
         - Irreversible once completed
         - Returns process ID for monitoring
 
@@ -1214,7 +1216,7 @@ paths:
                 Is_signed:
                   type: boolean
                   description: |
-                    Whether invoices are signed (in sent folder) or drafts. The capital I matters.
+                    Whether invoices are signed (in sent folder) or drafts. The capital I matters: `is_signed` is ignored.
                     - false (default): Invoices in draft folder
                     - true: Invoices in sent folder (signed, awaiting approval)
                   default: false

@@ -4,13 +4,14 @@
 
 ## Overview
 
-The VatPortal API allows you to delete invoices (qaimes) from both the portal and the e-taxes.gov.az system. This is a powerful operation that removes invoices that are either in draft status or have been signed and are awaiting counterparty approval.
+This endpoint deletes qaimes from e-taxes.gov.az. It works for drafts and for signed qaimes that are still waiting for the counterparty's approval. The qaime stays in the portal and becomes unsubmitted and unsigned again.
 
 ## Important Notes
 
 ⚠️ **Critical Warnings:**
-- This operation deletes invoices from **BOTH** the portal and e-taxes.gov.az
-- Deletion is **all-or-nothing** - either all invoices in the request are deleted or none
+- The qaime is deleted from **e-taxes.gov.az only**. To remove it from the portal too, see [After the Deletion](#after-the-deletion)
+- The request is checked as a whole: if one qaime can't be deleted, the deletion doesn't start
+- Once the process has started, it can still fail partway. See [When Only Some Are Deleted](#when-only-some-are-deleted)
 - Only specific invoice statuses can be deleted (see below)
 - This operation is **irreversible** once completed
 - Returns a process ID for monitoring the deletion progress
@@ -39,7 +40,7 @@ You **cannot** delete invoices that are:
 | Feature | `/api/etx/delete` | `/api/inv/delete` |
 |---------|-------------------|-------------------|
 | **Identifies invoices by** | Qaime serie/number | ERP ID |
-| **Deletes from** | Portal + E-taxes | Portal only |
+| **Deletes from** | E-taxes only | Portal only |
 | **Can delete signed invoices** | ✅ Yes (if pending approval) | ❌ No |
 | **Can delete drafts** | ✅ Yes | ✅ Only if not uploaded to e-taxes |
 | **Returns process ID** | ✅ Yes (async operation) | ❌ No (direct) |
@@ -78,7 +79,7 @@ The `serialNumbers` parameter must contain qaime numbers in the **"SERIE NUMBER"
 
 ### Is_signed Parameter
 
-The letter case matters: write `Is_signed` with a capital **I**. With any other spelling the default applies.
+The letter case matters: write `Is_signed` with a capital **I**. Any other spelling, such as `is_signed`, is ignored without an error, and the default (drafts) applies.
 
 - `false` (default) - Invoices are in the **draft** folder
 - `true` - Invoices are in the **sent** folder (signed, awaiting approval)
@@ -264,24 +265,27 @@ The portal found a different number of deletable qaimes than you listed. This ha
 3. Verify invoice status in portal
 4. Ensure all invoices in the array are in the same folder
 
-### All-or-Nothing Deletion
+### When Only Some Are Deleted
 
-**Important:** The deletion operation is transactional. If ANY invoice in the `serialNumbers` array cannot be deleted:
-- **NO invoices** will be deleted
-- The entire request fails
-- Error code will indicate the problem
+**Before the process starts,** the portal checks the whole list. If one number is missing, can't be deleted or is in the other folder, the request returns an error and nothing is deleted:
 
 ```json
-// Example: One invalid qaime causes all to fail
 {
   "serialNumbers": [
-    "AA2501 10000001",  // ✅ Valid, can be deleted
-    "AA2501 10000002",  // ✅ Valid, can be deleted
-    "XX9999 99999999"   // ❌ Invalid - entire request fails
+    "AA2501 10000001",  // can be deleted
+    "AA2501 10000002",  // can be deleted
+    "XX9999 99999999"   // not found: the whole request is rejected
   ]
 }
-// Result: NONE of the invoices are deleted
 ```
+
+**After the process starts,** there is no such guarantee. Always check its final status. If it ends in status `3`, some of the qaimes may already be deleted, so check each one before you send the request again.
+
+## After the Deletion
+
+The qaime stays in the portal as unsubmitted and unsigned. Depending on your installation, the linked ERP invoice is reset too.
+
+To delete it from the portal for good, call [`/api/inv/delete`](./import-upload-invoices.md#delete-unsubmitted-invoices) with the ERP ID.
 
 ---
 
@@ -393,7 +397,7 @@ POST /api/inv/delete
 }
 ```
 
-### After (Portal + E-taxes)
+### After (E-taxes)
 
 ```json
 POST /api/etx/delete
@@ -409,7 +413,7 @@ POST /api/etx/delete
 1. Use qaime serie/number instead of ERP ID
 2. Specify if invoices are signed
 3. Monitor using process ID
-4. Deletes from e-taxes, not just portal
+4. Deletes from e-taxes. The qaime stays in the portal as unsubmitted
 
 ---
 

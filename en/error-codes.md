@@ -12,7 +12,7 @@ Read `err_code` together with the endpoint you called: some codes mean different
 | `2` | Invalid Content-Type | The body is not `application/json` | Set `Content-Type: application/json` |
 | `3` | Missing Root Elements | A required field is missing, or the JSON is invalid | Check request structure |
 | `4` | Empty Credentials | Username or password is empty, or `procId` is invalid | Provide valid credentials and a positive `procId` |
-| `5` | Invalid Credentials | Login failed | Check the username and password, or the access token |
+| `5` | Invalid Credentials | Login failed | Check the username and password, or the access token. The secret API key in `x-vatpapikey` also gives this error |
 | `6` | Empty List | No invoices, a missing search criterion, or an invalid date range | Add invoices, IDs or both dates |
 | `7` | Company Not Found | The portal could not find the company | Check the subdomain and the account |
 | `8` | No Access to the Company | Your account has no access to the company selected with `phone` | Check that the company is registered under your account |
@@ -29,12 +29,12 @@ Read `err_code` together with the endpoint you called: some codes mean different
 
 ### Error 17: Already in the Portal
 
-Error 17 starts no new process. Depending on your installation, it means one of two things:
+Error 17 starts no new process. It means one of two things. Which one depends on your installation, and on some installations it can change from one request to the next:
 
 - **every** invoice in the request already has a signed qaime, or
 - **at least one** ERP invoice ID in the request already exists in the portal, possibly without a signature. The whole request is rejected, new invoices included.
 
-So don't treat 17 as proof of a signature. [Check each invoice's signature](./polling-guide.md#check-each-invoices-signature), then send only the invoices that are missing. Not sure which case applies to you? Ask support@amr.az.
+So don't treat 17 as proof of a signature. [Check each invoice's signature](./polling-guide.md#check-each-invoices-signature), then send only the invoices that are missing. Write your code so that it handles both cases.
 
 ### Error 20: One Process per ASAN İmza Number
 
