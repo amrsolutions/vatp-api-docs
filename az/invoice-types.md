@@ -2,7 +2,7 @@
 
 ## Qaimə Növləri
 
-Filtrasiya (v8.0) və arayış üçün bu dəyərlərdən istifadə edin:
+Bu dəyərlərdən `inc_kinds` və `exc_kinds` endirmə filtrlərində istifadə edin. Onları idxal sorğusundakı `type` ilə qarışdırmayın: adi satış idxalda `default`, filtrdə isə `defaultInvoice` yazılır.
 
 | Kod | Təsvir |
 |-----|--------|
@@ -36,6 +36,10 @@ Endirmələri filtrləmək (v8.0) və qaimə vəziyyətini izləmək üçün ist
 | `deleted` | Silindi | Qaimə silindi |
 | `deletedBySystem` | Sistem tərəfindən silindi | Sistem tərəfindən avtomatik silindi |
 | `deactivated` | Passiv | Qaimə deaktiv edildi |
+| `cancelationRefused` | Ləğv sorğusu rədd edildi | Ləğv sorğusu qəbul edilmədi |
+| `correctionRefused` | Düzəliş sorğusu rədd edildi | Düzəliş sorğusu qəbul edilmədi |
+
+`deleted`, `deletedBySystem` və `deactivated` filtrləri bütün quraşdırmalarda işləmir.
 
 ## API-də Filtrlərdən İstifadə (v8.0)
 
@@ -176,19 +180,18 @@ curl -X POST https://company.vatportal.az/api/etx/import \
 **Düzgün növü təyin edin:**
 ```json
 {
-  "type": "advanceInvoice"  // Avans ödənişləri üçün
+  "type": "avans"  // Avans ödənişləri üçün
 }
 ```
 
 **Yükləmədən sonra statusu izləyin:**
 ```javascript
-// Yalnız proses statusu 2 uğur deməkdir
+// Status 2: proses uğurludur. Status 3: proses xəta ilə bitib.
 const status = await getProcessStatus(processId);
-if (status.status === 2) {
-  // Uğur - imzalanmış qaimə e-taxes-da təsdiqlənib
+if (status.status === 2 || status.status === 3) {
+  // Hər iki halda hər qaimənin imzasını read_proc_data ilə yoxlayın.
+  // stats.invoice_signed bir qaiməyə deyil, bütün prosesə aiddir.
 }
-// status.stats.invoice_signed yalnız imzanın ASAN telefonunda təsdiqləndiyini
-// göstərir; proses yenə status 3 ilə bitə bilər (onda sorğunu yenidən göndərin)
 ```
 
 ## Növlər/Statuslar İstifadə Edən API Endpointləri

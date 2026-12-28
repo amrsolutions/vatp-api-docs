@@ -2,6 +2,35 @@
 
 VatPortal API-nin bütün əhəmiyyətli dəyişiklikləri burada sənədləşdirilir.
 
+## [9.1] - 2026-12-28
+
+Sənədləşmə indi Portal API təlimatının 9.1 versiyasına uyğundur. **İnteqrasiyanızı ⚠️ ilə işarələnmiş bəndlər üzrə yoxlayın.**
+
+### Dəyişdirildi
+- ⚠️ **Bütün oxuma və silmə endpointləri `POST` istifadə edir:** `/inv/read_invoices`, `/etx/read_invoices`, `/job/read_proc_status`, `/job/read_proc_data`, `/inv/delete` və `/etx/delete`. Yalnız `/auth/reset_start.php` üçün `GET` lazımdır.
+- ⚠️ `/etx/delete` sorğusunda **`Is_signed`** böyük **I** ilə yazılır. Böyük və kiçik hərflər fərqlənir.
+- ⚠️ **`/etx/read_invoices` üçün `phone` bütün hesablarda məcburidir**, səhifə parametri isə `from` yox, `page`-dir.
+- ⚠️ **Məxfi API açarı giriş tokeni deyil.** Açarı portalda təyin edin, onunla [token alın](./authentication.md#api-tokeninizi-əldə-etmək) və `x-vatpapikey` başlığında yalnız tokeni göndərin.
+- ⚠️ **17 xətası** həmişə qaimənin imzalandığını göstərmir. Quraşdırmanızdan asılı olaraq, bir mövcud ERP ID bütün sorğunun rədd edilməsinə səbəb ola bilər. [Xəta 17](./error-codes.md#xəta-17-qaimə-artıq-portaldadır) bölməsinə baxın.
+- **Yenidən göndərmə:** əvvəlcə hər qaimənin imzasını yoxlayın, sonra yalnız imzalanmamış qaimələri eyni ERP ID-ləri ilə göndərin. Bu, 2026-12-14 tarixli "status 2-yə qədər yenidən göndərin" tövsiyəsini əvəz edir.
+- **`err_code: 14`** hər qaimə üçün bir cüt kod qaytarır: `[qaimə kodu, məhsul kodu]`.
+- 6–12, 15, 16, 21, 22, 50–65 və 100 **xəta kodları** hazırkı işləmə qaydasına uyğun təsvir olunub. 19 kodu `/etx/delete` endpointinə aiddir və siyahının uyğun gəlmədiyini bildirir.
+- **Avansa istinad** `main_serial` və `main_number` ilə, bəzi quraşdırmalarda isə `main_qaime` ilə göndərilir. Satışın bütün sahələrini göndərin.
+- Avans qaiməsini idxal edərkən `type` dəyəri `avans` olur. `advanceInvoice` yalnız endirmə filtridir.
+
+### Əlavə Edildi
+- `/job/read_proc_data` ilə [hər qaimənin imzasını yoxlamaq](./polling-guide.md#hər-qaimənin-imzasını-yoxlayın), kod nümunəsi ilə
+- [Qaimələri qaime nömrələri ilə oxumaq](./import-upload-invoices.md#qaimələri-qaime-nömrələri-ilə-oxumaq) və [Göndərilməmiş qaimələri silmək](./import-upload-invoices.md#göndərilməmiş-qaimələri-silmək)
+- [Silmə xətaları](./error-codes.md#silmə-xətaları)
+- Proses statusu `0` (gözləyir)
+- `cancelationRefused` və `correctionRefused` statusları
+- `exonerate_vat`, `upl_wo_pck` və əvvəllər bu səhifədə olmayan digər sahələr
+
+### Düzəldildi
+- Nümunələrdə hərfli məhsul kodları və barkodlar vardı. API yalnız rəqəmləri qəbul edir.
+
+---
+
 ## Sənədləşmə Düzəlişləri - 2026-12-14
 
 Sənədləşmə indi API-nin necə işlədiyinə uyğundur.
@@ -75,7 +104,7 @@ POST /api/etx/import
 }
 
 // Endirilmiş məlumatları oxuyun
-GET /api/etx/read_invoices
+POST /api/etx/read_invoices
 {
   "phone": "994501234567",
   "procId": 123

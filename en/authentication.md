@@ -59,46 +59,39 @@ curl -X POST https://company.vatportal.az/api/inv/read_invoices \
 
 ## Getting Your API Token
 
-### Step 1: Access Portal Settings
+Two different values are involved. Don't mix them up:
+
+| Value | Where it comes from | What it is for |
+|-------|---------------------|----------------|
+| **Secret API key** | You set it in the portal | Signs the token request. Keep it in your ERP. Never send it in a request or write it to a log |
+| **Access token** | The API returns it | Goes in the `x-vatpapikey` header of every request |
+
+### Set the Secret Key
 
 1. Log into VatPortal at `https://yourcompany.vatportal.az`
-2. Navigate to **Profile → Access to API**
+2. Open the user menu in the top right corner and choose **Access to API**
+3. Enter your own key, or generate one automatically
+4. Click **Save**, and store the key securely in your ERP
 
-### Step 2: Generate Token
+### Get the Token
 
-You have two options:
-
-**Option A: Auto-generate**
-```
-1. Click "Generate automatically"
-2. Click "Save"
-3. Copy the generated hash key
-```
-
-**Option B: Custom hash**
-```
-1. Enter your own hash key (secure string)
-2. Click "Save"
-3. Use this hash as your token
-```
-
-### Step 3: Use Token
-
-Add the token to request headers:
+Follow the [renewal steps](#token-renewal-2fa-flow) below. They give you the first token and every new one after it. Then send the token with each request:
 
 ```
-x-vatpapikey: your_generated_token_here
+x-vatpapikey: your_access_token_here
 ```
 
 ## Token Renewal (2FA Flow)
 
-If you need to renew/regenerate your token programmatically:
+Get a token, or replace the current one, from your own program:
 
 ### Step 1: Initiate Renewal
 
 ```bash
 curl -X GET "https://company.vatportal.az/api/auth/reset_start.php?login=your_username"
 ```
+
+URL-encode the username. Never put the password or the secret key in the URL.
 
 **Response:**
 ```json
@@ -107,16 +100,18 @@ curl -X GET "https://company.vatportal.az/api/auth/reset_start.php?login=your_us
 }
 ```
 
+Take `plain_value` exactly as it is. If it is empty, stop and check the username and the secret key settings in the portal.
+
 ### Step 2: Calculate Signature
 
-Use HMAC-SHA256 to sign the challenge:
+Use HMAC-SHA256 to sign the challenge. The message is `plain_value` without the JSON quotes, and the key is your secret API key. The result is 64 lowercase hexadecimal characters:
 
 ```javascript
 // JavaScript example
 const crypto = require('crypto');
 
 const plainValue = "random_challenge_string_xyz";
-const secretHash = "your_secret_hash_from_portal";
+const secretHash = "your_secret_api_key";
 
 const signature = crypto
   .createHmac('sha256', secretHash)
@@ -132,7 +127,7 @@ import hmac
 import hashlib
 
 plain_value = "random_challenge_string_xyz"
-secret_hash = "your_secret_hash_from_portal"
+secret_hash = "your_secret_api_key"
 
 signature = hmac.new(
     secret_hash.encode(),
@@ -163,7 +158,9 @@ curl -X POST https://company.vatportal.az/api/auth/reset_confirm.php \
 
 ### Step 4: Update Your Application
 
-Replace old token with new token in your application configuration.
+Replace the old token with the new one in your application configuration.
+
+An empty `token` means the renewal failed. Don't overwrite a working token with an empty value.
 
 ## Security Best Practices
 
@@ -198,29 +195,20 @@ Replace old token with new token in your application configuration.
 **Causes:**
 - Wrong username/password
 - Invalid or expired token
-- Token not matching portal configuration
+- The secret API key was sent in `x-vatpapikey` instead of the access token
 
 **Fix:**
 1. Verify credentials in portal
 2. For tokens: regenerate and update
 3. For password: reset via portal
 
-### Authentication Error (Error 7)
+### Company Not Found (Error 7)
 
-```json
-{
-  "err_code": 7,
-  "err_msg": "Authentication error"
-}
-```
+The portal could not find the company for this request. Check the subdomain and the account.
 
-**Causes:**
-- Internal authentication system issue
-- Account disabled
+### No Access to the Company (Error 8)
 
-**Fix:**
-- Contact VatPortal support
-- Check account status in portal
+Your account has no access to the company selected with `phone`. Partners and accountants: check that the company is registered under your account.
 
 ## Code Examples
 
@@ -331,7 +319,6 @@ curl -X POST https://company.vatportal.az/api/inv/read_invoices \
   -d '{
     "username": "test",
     "password": "test",
-    "ids": [],
     "date_from": "01.01.2025",
     "date_to": "01.01.2025"
   }'
@@ -341,7 +328,6 @@ curl -X POST https://company.vatportal.az/api/inv/read_invoices \
   -H "x-vatpapikey: your_token" \
   -H "Content-Type: application/json" \
   -d '{
-    "ids": [],
     "date_from": "01.01.2025",
     "date_to": "01.01.2025"
   }'
@@ -354,7 +340,7 @@ If successful, you'll get `err_code: 0` response.
 | Issue | Solution |
 |-------|----------|
 | "Invalid credentials" | Verify username/password in portal |
-| "Token not working" | Regenerate token in portal settings |
+| "Token not working" | Get a new token with the [renewal steps](#token-renewal-2fa-flow) |
 | "Empty response" | Check if token renewal process succeeded |
 | "401 Unauthorized" | Ensure `x-vatpapikey` header is set correctly |
 

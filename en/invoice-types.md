@@ -2,7 +2,7 @@
 
 ## Invoice Types
 
-Use these values for filtering (v8.0) and reference:
+Use these values in the download filters `inc_kinds` and `exc_kinds`. Don't confuse them with `type` in the import request: a normal sale is `default` when you import it and `defaultInvoice` in a filter.
 
 | Code | Description (EN) | Description (AZ) |
 |------|------------------|------------------|
@@ -36,6 +36,10 @@ Used for filtering downloads (v8.0) and tracking invoice state:
 | `deleted` | Deleted | Silindi | Invoice deleted |
 | `deletedBySystem` | System deleted | Sistem tərəfindən silindi | Auto-deleted by system |
 | `deactivated` | Deactivated | Passiv | Invoice deactivated |
+| `cancelationRefused` | Cancellation refused | Ləğv sorğusu rədd edildi | The cancellation request was refused |
+| `correctionRefused` | Correction refused | Düzəliş sorğusu rədd edildi | The correction request was refused |
+
+The filters `deleted`, `deletedBySystem` and `deactivated` don't work on every installation.
 
 ## Using Filters in API (v8.0)
 
@@ -176,19 +180,18 @@ curl -X POST https://company.vatportal.az/api/etx/import \
 **Set correct type:**
 ```json
 {
-  "type": "advanceInvoice"  // For advance payments
+  "type": "avans"  // For advance payments
 }
 ```
 
 **Monitor status after upload:**
 ```javascript
-// Only process status 2 means success
+// Status 2: the process succeeded. Status 3: it ended with an error.
 const status = await getProcessStatus(processId);
-if (status.status === 2) {
-  // Success - the signed qaime is confirmed in e-taxes
+if (status.status === 2 || status.status === 3) {
+  // Either way, check each invoice's signature with read_proc_data.
+  // stats.invoice_signed covers the whole process, not a single invoice.
 }
-// status.stats.invoice_signed only means the signature was confirmed on the
-// ASAN phone; the process can still end in status 3 (then resend the request)
 ```
 
 ## API Endpoints Using Types/Statuses

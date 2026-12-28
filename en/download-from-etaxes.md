@@ -18,18 +18,18 @@ This feature is useful for:
 Downloading invoices from e-taxes involves two API calls:
 
 1. **Start Download** (`POST /etx/import`) - Initiates the download process
-2. **Read Downloaded Data** (`GET /etx/read_invoices`) - Retrieves the complete invoice data
+2. **Read Downloaded Data** (`POST /etx/read_invoices`) - Retrieves the complete invoice data
 
 ---
 
 ## Authentication & Customer Context
 
 ### For Enterprise Customers
-- **No `phone` parameter needed** - operates on your own company data
+- **`phone` is not needed to start a download**, but it is required when you [read the downloaded data](#step-2-read-downloaded-invoice-data)
 - Use `username`/`password` or token authentication
 - Subdomain format: `company.vatportal.az`
 
-### For Partners
+### For Partners and Accountants
 - **`phone` parameter is REQUIRED** in all API calls
 - Identifies which customer you're operating on behalf of
 - Format: `994XXXXXXXXX` (ASAN phone number)
@@ -56,13 +56,16 @@ POST https://<company>.vatportal.az/api/etx/import
 | `phone` | ASAN phone number (format: 994XXXXXXXXX) **[Partners only]** | Partners: Yes<br>Enterprise: No | - |
 | `date_from` | Start date when qaime was created in e-taxes (dd.mm.yyyy or dd.mm.yyyy hh:mm) | Yes | - |
 | `date_to` | End date when qaime was created in e-taxes (dd.mm.yyyy or dd.mm.yyyy hh:mm) | Yes | - |
-| `dir` | Folder type: `0` = Incoming, `1` = Sent | Yes | `0` |
+| `dir` | Folder type: `0` = Incoming, `1` = Sent | No | `0` |
 | `inc_kinds` | **[v8.0]** Include only these invoice types (comma-separated) | No | - |
 | `exc_kinds` | **[v8.0]** Exclude these invoice types (comma-separated) | No | - |
 | `inc_status` | **[v8.0]** Include only these statuses (comma-separated) | No | - |
 | `exc_status` | **[v8.0]** Exclude these statuses (comma-separated) | No | - |
+| `use_old_sys` | Use the old e-taxes system | No | `false` |
 
 **Note:** `inc_kinds` overrides `exc_kinds`. `inc_status` overrides `exc_status`.
+
+The date range can be up to one year and must not include future dates. This feature must be enabled for your portal. It doesn't approve or sign anything.
 
 ### Request Example
 
@@ -106,7 +109,7 @@ POST https://<company>.vatportal.az/api/etx/import
 }
 ```
 
-The `id` field contains the process ID. Use this to monitor the download progress with the [`GET /job/read_proc_status`](./polling-guide.md) endpoint. See [Polling Best Practices](./polling-guide.md) for recommended implementation.
+The `id` field contains the process ID. Use this to monitor the download progress with the [`POST /job/read_proc_status`](./polling-guide.md) endpoint. See [Polling Best Practices](./polling-guide.md) for recommended implementation.
 
 ---
 
@@ -115,84 +118,51 @@ The `id` field contains the process ID. Use this to monitor the download progres
 ### Endpoint
 
 ```
-GET https://<company>.vatportal.az/api/etx/read_invoices
+POST https://<company>.vatportal.az/api/etx/read_invoices
 ```
 
 ### Request Parameters
 
 You can search by either **process ID** or **date range**:
 
-#### Option A: Search by Process ID
-
 | Parameter | Description | Required |
 |-----------|-------------|----------|
-| `username` | Portal username | Yes |
-| `password` | Portal password | Yes |
-| `phone` | ASAN phone number (format: 994XXXXXXXXX) **[Partners only]** | Partners: Yes<br>Enterprise: No |
-| `procId` | Process ID from download request | Yes |
+| `username` | Portal username | Yes (not with a token) |
+| `password` | Portal password | Yes (not with a token) |
+| `phone` | ASAN phone number registered in the portal (format: 994XXXXXXXXX) | **Yes, for every account** |
+| `procId` | Process ID from the download request | Yes, if there are no dates |
+| `date_from` | Start date (dd.mm.yyyy) | Yes, if there is no `procId` |
+| `date_to` | End date (dd.mm.yyyy) | Yes, if there is no `procId` |
 | `dir` | Folder type: `0` = Incoming, `1` = Sent | No (default: 0) |
+| `page` | Page number (starts at 1) | No (default: 1) |
 
-#### Option B: Search by Date Range
+With `procId`, the portal takes the folder from the process when it is known.
 
-| Parameter | Description | Required |
-|-----------|-------------|----------|
-| `username` | Portal username | Yes |
-| `password` | Portal password | Yes |
-| `phone` | ASAN phone number (format: 994XXXXXXXXX) **[Partners only]** | Partners: Yes<br>Enterprise: No |
-| `date_from` | Start date (dd.mm.yyyy) | Yes |
-| `date_to` | End date (dd.mm.yyyy) | Yes |
-| `dir` | Folder type: `0` = Incoming, `1` = Sent | No (default: 0) |
-| `from` | Page number (starts at 1) | No (default: 1) |
-
-**Pagination:** Results are returned in pages of 5000 records.
+**Pagination:** Each page has up to 5,000 records. Read pages until you have `data.total` records.
 
 ### Request Example (by Process ID)
 
-**Enterprise Customer:**
 ```json
 {
   "username": "myusername",
   "password": "mypassword",
-  "procId": 123,
-  "dir": 1
-}
-```
-
-**Partner:**
-```json
-{
-  "username": "partner_username",
-  "password": "partner_password",
   "phone": "994501234567",
   "procId": 123,
-  "dir": 1
+  "page": 1
 }
 ```
 
 ### Request Example (by Date Range)
 
-**Enterprise Customer:**
 ```json
 {
   "username": "myusername",
   "password": "mypassword",
-  "date_from": "01.08.2025",
-  "date_to": "07.08.2025",
-  "dir": 1,
-  "from": 1
-}
-```
-
-**Partner:**
-```json
-{
-  "username": "partner_username",
-  "password": "partner_password",
   "phone": "994501234567",
   "date_from": "01.08.2025",
   "date_to": "07.08.2025",
   "dir": 1,
-  "from": 1
+  "page": 1
 }
 ```
 
@@ -209,14 +179,14 @@ You can search by either **process ID** or **date range**:
         "id": 12345,
         "main_subject": "Contract A001",
         "add_subject": "Additional info",
-        "serial": "AA",
-        "number": "24080000001",
-        "qaime": "AA24080000001",
+        "serial": "MT2508",
+        "number": "10000001",
+        "qaime": "MT2508 10000001",
         "cmp_from": "Company LLC",
         "cmp_to": "Buyer Company",
         "tin_from": "1111111111",
         "tin_to": "0000000000",
-        "datetime": "07.08.2025 14:30",
+        "datetime": "2025-08-07 14:30:00",
         "ini_amount": 1000.00,
         "ini_amount1": 1000.00,
         "ini_amount2": 1000.00,
@@ -229,7 +199,7 @@ You can search by either **process ID** or **date range**:
         "transp_amount": 0,
         "net_amount": 1180.00,
         "status": "approved",
-        "type": "defaultInvoice",
+        "type": "default",
         "lines": [
           {
             "id": 1,
@@ -260,6 +230,15 @@ You can search by either **process ID** or **date range**:
 }
 ```
 
+| Field | Note |
+|-------|------|
+| `id` | The qaime's ID in the portal, not your ERP invoice ID |
+| `serial`, `number` | Keep both as text, so leading zeros are not lost |
+| `status` | `pending approval`, `approved`, `rejected`, or a status code as text |
+| `type` | For example `default`. The matching filter code is `defaultInvoice` |
+
+If you only need the ERP ID and the qaime number, use [`POST /inv/read_invoices`](./import-upload-invoices.md#read-invoices-with-qaime-numbers).
+
 ---
 
 ## Filtering Options (v8.0)
@@ -281,6 +260,10 @@ Use `inc_status` or `exc_status` with these values:
 | `deleted` | Deleted |
 | `deletedBySystem` | Deleted by system |
 | `deactivated` | Deactivated |
+| `cancelationRefused` | Cancellation refused |
+| `correctionRefused` | Correction refused |
+
+The filters `deleted`, `deletedBySystem` and `deactivated` don't work on every installation.
 
 **Example:** Download only approved and pending invoices:
 ```json
@@ -517,7 +500,7 @@ curl -X POST https://mycompany.vatportal.az/api/etx/import \
 # Response: {"err_code": 0, "data": {"id": 123}}
 
 # Step 2: Check process status
-curl -X GET https://mycompany.vatportal.az/api/job/read_proc_status \
+curl -X POST https://mycompany.vatportal.az/api/job/read_proc_status \
   -H "Content-Type: application/json" \
   -d '{
     "username": "myuser",
@@ -528,24 +511,25 @@ curl -X GET https://mycompany.vatportal.az/api/job/read_proc_status \
 # Response: {"status": 2, "status_desc": "Process Finalized Successfully"}
 
 # Step 3: Read downloaded invoice data
-curl -X GET https://mycompany.vatportal.az/api/etx/read_invoices \
+curl -X POST https://mycompany.vatportal.az/api/etx/read_invoices \
   -H "Content-Type: application/json" \
   -d '{
     "username": "myuser",
     "password": "mypass",
+    "phone": "994501234567",
     "procId": 123,
-    "dir": 1
+    "page": 1
   }'
 ```
 
-**Partner (add `phone` parameter to Steps 1 and 3):**
+**Partner (add `phone` to every step):**
 ```bash
 # Step 1: Include phone
 curl -X POST https://partnername.vatportal.az/api/etx/import \
   -d '{"username": "...", "password": "...", "phone": "994501234567", ...}'
 
 # Step 3: Include phone
-curl -X GET https://partnername.vatportal.az/api/etx/read_invoices \
+curl -X POST https://partnername.vatportal.az/api/etx/read_invoices \
   -d '{"username": "...", "password": "...", "phone": "994501234567", "procId": 123, ...}'
 ```
 
@@ -553,7 +537,7 @@ curl -X GET https://partnername.vatportal.az/api/etx/read_invoices \
 
 ## Important Notes
 
-- **Phone Parameter (Partners Only):** Partners must include the `phone` parameter to identify which customer they're operating on behalf of. Enterprise customers do not need this parameter.
+- **Phone Parameter:** Partners and accountants include `phone` in every request, to select the company. Every account needs it for `/etx/read_invoices`.
 - **ASAN Configuration:** ASAN phone numbers must be configured in the portal before use
 - **Authentication:** The download process will require PIN1 confirmation via SMS/ASAN login
 - **Pagination:** Large result sets are returned in pages of 5000 records
@@ -570,7 +554,13 @@ Common errors when downloading from e-taxes:
 |------------|-------------|----------|
 | 4 | Empty username or password | Provide credentials |
 | 5 | Invalid username or password | Check credentials |
-| 15 | ASAN number not assigned | Configure ASAN phone in portal |
+| 8 | No access to the company selected with `phone` | Check that the company is registered under your account |
+| 9, 10 | `date_from` / `date_to` is invalid (starting a download) | Use `dd.mm.yyyy` |
+| 10, 11, 12 | Process not found / belongs to another company / task not found (reading) | Check `procId` and `phone` |
+| 15 | No usable ASAN number | Check the number in the portal and in `phone` |
+| 20 | Phone Busy | Wait for the running process to end |
+| 21, 22 | The process could not be created / the login data could not be prepared | Check existing processes, then try again |
+| 100 | The partner account's balance is not enough | Contact your account manager |
 
 ---
 

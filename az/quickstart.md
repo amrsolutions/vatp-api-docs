@@ -24,13 +24,8 @@ Bu bələdçi **müəssisə müştərisi inteqrasiyasını** əhatə edir. Partn
 Abunəlikdən sonra alacaqsınız:
 - İstifadəçi adı
 - Parol
-- API Token (ixtiyari, başlıq əsaslı autentifikasiya üçün)
 
-API tokeninizi yaratmaq/görmək üçün:
-1. VatPortal-a daxil olun
-2. **Profil → API-yə Giriş** bölməsinə keçin
-3. "Avtomatik yarat" düyməsini basın və ya xüsusi hash daxil edin
-4. "Yadda saxla" düyməsini basın
+Parol əvəzinə tokendən istifadə etmək üçün portalda məxfi API açarı təyin edin və [token alın](./authentication.md#api-tokeninizi-əldə-etmək).
 
 ## Addım 2: İlk Sorğunuzu Göndərin
 
@@ -52,12 +47,12 @@ curl -X POST https://yourcompany.vatportal.az/api/inv/import_upload_invoices.php
       "sum_subtotal2": 100,
       "sum_total": 100,
       "items": [{
-        "id": "PROD-001",
+        "id": "1000000001",
         "name": "Test Məhsulu",
         "unit": "ədəd",
         "unit_price": 100,
         "quantity": 1,
-        "barcode": "PROD-001000",
+        "barcode": "1000000001000",
         "subtotal1": 100,
         "subtotal2": 100,
         "total": 100
@@ -84,7 +79,7 @@ curl -X POST https://yourcompany.vatportal.az/api/inv/import_upload_invoices.php
 ## Addım 3: Proses Statusunu Yoxlayın
 
 ```bash
-curl -X GET https://yourcompany.vatportal.az/api/job/read_proc_status \
+curl -X POST https://yourcompany.vatportal.az/api/job/read_proc_status \
   -H "Content-Type: application/json" \
   -d '{
     "username": "istifadəçi_adınız",
@@ -101,7 +96,7 @@ curl -X GET https://yourcompany.vatportal.az/api/job/read_proc_status \
   "err_code": 0,
   "data": {
     "status": 2,
-    "status_desc": "Proses uğurla tamamlandı",
+    "status_desc": "Process Finalized Successfully",
     "stats": {
       "imported": 1,
       "packet_created": 0,
@@ -112,6 +107,8 @@ curl -X GET https://yourcompany.vatportal.az/api/job/read_proc_status \
 ```
 
 **Status Kodları:**
+- `0` = Gözləyir
+- `1` = İcra olunur
 - `2` = Uğurla tamamlandı
 - `3` = Xəta ilə tamamlandı
 
@@ -138,12 +135,12 @@ curl -X POST https://yourcompany.vatportal.az/api/inv/import_upload_invoices.php
       "sum_vat_amount": 21.24,
       "sum_total": 139.24,
       "items": [{
-        "id": "PROD-001",
+        "id": "1000000001",
         "name": "Məhsul Adı",
         "unit": "ədəd",
         "unit_price": 118,
         "quantity": 1,
-        "barcode": "PROD-001000",
+        "barcode": "1000000001000",
         "subtotal1": 118,
         "subtotal2": 118,
         "apply_vat_amount": 118,
@@ -158,7 +155,7 @@ curl -X POST https://yourcompany.vatportal.az/api/inv/import_upload_invoices.php
 1. PIN1 kodunu təsdiqləyin (ASAN telefonuna göndərilir)
 2. İmzalamaq üçün PIN2 kodunu təsdiqləyin
 
-Bu addımları görmək üçün proses statusunu izləyin.
+Bu addımları görmək üçün proses statusunu izləyin. Proses bitəndə [hər qaimənin imzasını yoxlayın](./polling-guide.md#hər-qaimənin-imzasını-yoxlayın).
 
 ## Addım 5: Qaime Nömrəsini Əldə Edin
 
@@ -183,7 +180,8 @@ curl -X POST https://yourcompany.vatportal.az/api/inv/read_invoices \
   "data": {
     "invoices": [{
       "id": "INV-2025-001",
-      "qaime": "AA25010000123"
+      "qaime": "MT2501 10000123",
+      "status": "submitted"
     }],
     "total": 1
   }
@@ -225,7 +223,7 @@ curl -X POST https://yourcompany.vatportal.az/api/inv/import_upload_invoices.php
   }
 }
 ```
-**Həll:** Qaimə ID-si yoxdur (37) və məhsul adı boşdur (43). [Xəta kodlarına](./error-codes.md) baxın
+**Həll:** Cütdə bir qaimə kodu və bir məhsul kodu var. Burada qaimə ID-si yoxdur (37) və məhsulun adı boşdur (43). [Xəta kodlarına](./error-codes.md) baxın
 
 ### Xəta 6: Boş qaimələr massivi
 ```json

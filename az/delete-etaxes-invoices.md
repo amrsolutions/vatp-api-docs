@@ -14,10 +14,12 @@ VatPortal API sizə həm portaldan, həm də e-taxes.gov.az sistemindən qaiməl
 - Yalnız xüsusi qaimə statusları silinə bilər (aşağıya baxın)
 - Bu əməliyyat tamamlandıqdan sonra **geri qaytarıla bilməz**
 - Silmə gedişatını izləmək üçün proses ID qaytarır
+- Cavab yalnız prosesin başladığını göstərir. Qaiməni silinmiş saymazdan əvvəl prosesin nəticəsini yoxlayın
+- Bu funksiya portalınızda aktiv olmalıdır
 
 ## Bu Endpointdən Nə Vaxt İstifadə Etmək Olar
 
-E-taxes qaime nömrəsi (seriya/nömrə formatı) ilə qaimələri silmək lazım olduqda `DELETE /api/etx/delete` istifadə edin.
+E-taxes qaime nömrəsi (seriya/nömrə formatı) ilə qaimələri silmək lazım olduqda `POST /api/etx/delete` istifadə edin.
 
 ### Silinə Bilən Qaimə Statusları
 
@@ -39,16 +41,19 @@ Siz **silə bilməzsiniz** qaimələri ki:
 | **Qaimələri müəyyənləşdirir** | Qaime seriya/nömrə | ERP ID |
 | **Silinir** | Portal + E-taxes | Yalnız portal |
 | **İmzalanmış qaimələri silə bilər** | ✅ Bəli (təsdiq gözləyirsə) | ❌ Xeyr |
-| **Qaralama qaimələri silə bilər** | ✅ Bəli | ✅ Bəli |
+| **Qaralama qaimələri silə bilər** | ✅ Bəli | ✅ Yalnız e-taxes-a yüklənməyibsə |
 | **Proses ID qaytarır** | ✅ Bəli (asinxron əməliyyat) | ❌ Xeyr (birbaşa) |
+| **Bir sorğuda ID sayı** | - | 1–500 fərqli ID |
 | **İstifadə halı** | E-taxes sistemindən silmək | Yalnız yerli qaralamaları silmək |
+
+`/api/inv/delete` üçün [Göndərilməmiş Qaimələri Silmək](./import-upload-invoices.md#göndərilməmiş-qaimələri-silmək) bölməsinə baxın.
 
 ---
 
 ## Endpoint
 
 ```
-DELETE https://<company>.vatportal.az/api/etx/delete
+POST https://<company>.vatportal.az/api/etx/delete
 ```
 
 ## Sorğu Parametrləri
@@ -58,7 +63,7 @@ DELETE https://<company>.vatportal.az/api/etx/delete
 | `username` | Portal istifadəçi adı | Bəli | - |
 | `password` | Portal parolu | Bəli | - |
 | `serialNumbers` | Silinəcək qaime seriya/nömrələri massivi | Bəli | - |
-| `is_signed` | Massivdəki qaimələrin imzalanıb-imzalanmadığı | Xeyr | `false` |
+| `Is_signed` | Massivdəki qaimələrin imzalanıb-imzalanmadığı | Xeyr | `false` |
 
 ### Seriya Nömrəsi Formatı
 
@@ -66,12 +71,14 @@ DELETE https://<company>.vatportal.az/api/etx/delete
 
 - **Format:** `"SERİYA NÖMRƏ"` (seriya, boşluq, nömrə)
 - **Nümunə:** `"MT2401 10000000"`
-- **Seriya:** 2-4 böyük hərf (məs., AA, MT, ABC)
-- **Nömrə:** 8-10 rəqəm
+- **Seriya:** hərf və rəqəmlər, məsələn, `MT2401`
+- **Nömrə:** rəqəmlər, məsələn, `10000000`
 
 **Vacib:** `serialNumbers` massivindəki bütün qaimələr eyni qovluqda olmalıdır (ya hamısı qaralama qovluğunda, ya da hamısı göndərilmiş qovluğunda).
 
-### is_signed Parametri
+### Is_signed Parametri
+
+Böyük və kiçik hərflər fərqlənir: `Is_signed` sahəsini böyük **I** ilə yazın. Başqa cür yazılsa, standart dəyər tətbiq olunur.
 
 - `false` (standart) - Qaimələr **qaralama** qovluğundadır
 - `true` - Qaimələr **göndərilmiş** qovluğundadır (imzalanmış, təsdiq gözləyir)
@@ -91,7 +98,7 @@ DELETE https://<company>.vatportal.az/api/etx/delete
     "AA2401 10000002",
     "AA2401 10000003"
   ],
-  "is_signed": false
+  "Is_signed": false
 }
 ```
 
@@ -105,19 +112,19 @@ DELETE https://<company>.vatportal.az/api/etx/delete
     "MT2412 25000100",
     "MT2412 25000101"
   ],
-  "is_signed": true
+  "Is_signed": true
 }
 ```
 
 ### Nümunə 3: Token Autentifikasiyasından İstifadə
 
 ```bash
-curl -X DELETE https://company.vatportal.az/api/etx/delete \
+curl -X POST https://company.vatportal.az/api/etx/delete \
   -H "x-vatpapikey: SİZİN_TOKENİNİZ" \
   -H "Content-Type: application/json" \
   -d '{
     "serialNumbers": ["AA2501 10000050"],
-    "is_signed": false
+    "Is_signed": false
   }'
 ```
 
@@ -151,7 +158,7 @@ curl -X DELETE https://company.vatportal.az/api/etx/delete \
 ```json
 {
   "err_code": 19,
-  "err_msg": "Qaimə tapılmadı və ya göstərilən qovluqda deyil"
+  "err_msg": ""
 }
 ```
 
@@ -164,7 +171,7 @@ Silmə asinxron əməliyyat olduğundan, gedişatı izləmək üçün proses ID-
 ### Proses Statusunu Yoxlayın
 
 ```bash
-curl -X GET https://company.vatportal.az/api/job/read_proc_status \
+curl -X POST https://company.vatportal.az/api/job/read_proc_status \
   -H "Content-Type: application/json" \
   -d '{
     "username": "istifadəçi_adım",
@@ -190,6 +197,8 @@ curl -X GET https://company.vatportal.az/api/job/read_proc_status \
 ```
 
 **Status Kodları:**
+- `0` - Gözləyir
+- `1` - İcra olunur
 - `2` - Proses uğurla tamamlandı
 - `3` - Proses xətalarla tamamlandı
 
@@ -199,7 +208,7 @@ curl -X GET https://company.vatportal.az/api/job/read_proc_status \
 
 ```bash
 # Addım 1: Silməni başlatın
-curl -X DELETE https://company.vatportal.az/api/etx/delete \
+curl -X POST https://company.vatportal.az/api/etx/delete \
   -H "Content-Type: application/json" \
   -d '{
     "username": "istifadəçim",
@@ -208,13 +217,13 @@ curl -X DELETE https://company.vatportal.az/api/etx/delete \
       "AA2501 10000001",
       "AA2501 10000002"
     ],
-    "is_signed": false
+    "Is_signed": false
   }'
 
 # Cavab: {"err_code": 0, "data": {"id": 123}}
 
 # Addım 2: Silmə gedişatını izləyin
-curl -X GET https://company.vatportal.az/api/job/read_proc_status \
+curl -X POST https://company.vatportal.az/api/job/read_proc_status \
   -H "Content-Type: application/json" \
   -d '{
     "username": "istifadəçim",
@@ -235,18 +244,23 @@ curl -X GET https://company.vatportal.az/api/job/read_proc_status \
 |-----------|--------|------|
 | 4 | Boş istifadəçi adı və ya parol | Etibarlı icazə məlumatları təmin edin |
 | 5 | Yanlış istifadəçi adı və ya parol | İcazə məlumatlarını yoxlayın |
-| 19 | Qaimə tapılmadı və ya göstərilən qovluqda deyil | Qaime nömrələrini və `is_signed` parametrini yoxlayın |
+| 17 | Seriya və nömrə üzrə axtarış alınmadı və ya qaimə tapılmadı | Qaime nömrələrini yoxlayın |
+| 18 | Portal uyğun qaimələri oxuya bilmədi | Sonra yenidən cəhd edin və ya dəstəklə əlaqə saxlayın |
+| 19 | Silinə bilən qaimələrin sayı siyahınızla uyğun gəlmir | Aşağıya baxın |
 
-### Xəta Kodu 19: Qaimə Tapılmadı
+Bu kodlar yalnız bu endpointə aiddir. İdxalda `17` kodunun [başqa mənası](./error-codes.md#xəta-17-qaimə-artıq-portaldadır) var.
 
-Bu xəta baş verir:
-- Qaime seriya/nömrə mövcud deyil
-- Qaimə yanlış qovluqdadır (`is_signed` parametrini yoxlayın)
+### Xəta Kodu 19: Siyahı Uyğun Gəlmir
+
+Portalın tapdığı silinə bilən qaimələrin sayı siyahınızdakı saydan fərqlidir. Bu hallarda baş verir:
+- Qaimə başqa satıcıya aiddir
+- Eyni nömrə siyahıda iki dəfə yazılıb
+- Qaimə yanlış qovluqdadır (`Is_signed` parametrini yoxlayın)
 - Qaimə statusu silməyə icazə vermir (artıq təsdiqlənib, və s.)
 
 **Həll:**
 1. Qaime seriya/nömrənin düzgün olduğunu yoxlayın
-2. Qaimələrin imzalanmış və ya qaralama olduğunu yoxlayın (`is_signed` düzgün təyin edin)
+2. Qaimələrin imzalanmış və ya qaralama olduğunu yoxlayın (`Is_signed` düzgün təyin edin)
 3. Portalda qaimə statusunu yoxlayın
 4. Massivdəki bütün qaimələrin eyni qovluqda olduğuna əmin olun
 
@@ -276,7 +290,7 @@ Bu xəta baş verir:
 ### ✅ EDİN
 
 - **Silmədən əvvəl qaimə statusunu yoxlayın**
-- **Düzgün `is_signed` parametrindən istifadə edin** (qovluğa uyğun gəlsin)
+- **Düzgün `Is_signed` parametrindən istifadə edin** (qovluğa uyğun gəlsin)
 - **Qaytarılan proses ID istifadə edərək prosesi izləyin**
 - **Bütün qaimələri eyni qovluqda saxlayın** (hamısı qaralama VƏ YA hamısı imzalanmış)
 - **Audit məqsədləri üçün silmə sorğularını qeyd edin**
@@ -327,7 +341,7 @@ Sistem aşağıdakıları qeyd edir:
     "AA2501 10000013",
     "AA2501 10000014"
   ],
-  "is_signed": false
+  "Is_signed": false
 }
 ```
 
@@ -342,7 +356,7 @@ Sistem aşağıdakıları qeyd edir:
   "serialNumbers": [
     "MT2412 25000100"
   ],
-  "is_signed": true
+  "Is_signed": true
 }
 ```
 
@@ -358,7 +372,7 @@ Sistem aşağıdakıları qeyd edir:
     "TEST01 99990001",
     "TEST01 99990002"
   ],
-  "is_signed": false
+  "Is_signed": false
 }
 ```
 
@@ -371,7 +385,7 @@ Sistem aşağıdakıları qeyd edir:
 ### Əvvəl (Yalnız Portal)
 
 ```json
-DELETE /api/inv/delete
+POST /api/inv/delete
 {
   "username": "istifadəçi",
   "password": "parol",
@@ -382,12 +396,12 @@ DELETE /api/inv/delete
 ### Sonra (Portal + E-taxes)
 
 ```json
-DELETE /api/etx/delete
+POST /api/etx/delete
 {
   "username": "istifadəçi",
   "password": "parol",
   "serialNumbers": ["AA2501 10000001", "AA2501 10000002"],  // Qaime nömrələri
-  "is_signed": false
+  "Is_signed": false
 }
 ```
 
@@ -403,7 +417,7 @@ DELETE /api/etx/delete
 
 - [Qaimələri İdxal və Yükləmək](./import-upload-invoices.md) - Qaimələr yaradın və yükləyin
 - [E-taxes-dan Endirmə](./download-from-etaxes.md) - E-taxes-dan qaimələri endirin
-- [Proses Statusunu Oxuyun](./import-upload-invoices.md#proses-statusunu-izləyin) - Proses gedişatını izləyin
+- [Polling Ən Yaxşı Təcrübələri](./polling-guide.md) - Proses gedişatını izləyin
 - [Xəta Kodları](./error-codes.md) - Tam xəta arayışı
 
 ---

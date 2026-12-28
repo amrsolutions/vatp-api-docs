@@ -21,9 +21,11 @@ POST /api/inv/import_upload_invoices.php
 |----------|-----|--------------|----------|--------|
 | `username` | string | Bəli* | - | İstifadəçi adı (token istifadə etmədikdə) |
 | `password` | string | Bəli* | - | Parol (token istifadə etmədikdə) |
-| `upload` | boolean | Xeyr | `false` | E-taxes-a yükləmək və ya yox |
-| `use_old_sys` | boolean | Xeyr | `false` | Köhnə (yaşıl) e-taxes sistemindən istifadə et |
-| `invoices` | array | Bəli | - | Qaimə obyektləri massivi |
+| `phone` | string | Partnerlər və mühasiblər üçün | - | Şirkəti müəyyən edən ASAN İmza nömrəsi (994XXXXXXXXX). Tokenlə də məcburidir |
+| `upload` | boolean | Xeyr | `false` | `true`: e-taxes-a yüklə və imzala. `false`: yalnız portala idxal et |
+| `use_old_sys` | boolean | Xeyr | `false` | Köhnə (yaşıl) e-taxes sistemindən istifadə et. `false` saxlayın |
+| `upl_wo_pck` | integer | Xeyr | `0` | `1`: sistem dəstəklədikdə paketsiz yükləmə |
+| `invoices` | array | Bəli | - | Qaimə obyektləri massivi. Hər `id` yalnız bir dəfə göstərilməlidir |
 
 *Token autentifikasiyası istifadə edilmədikdə tələb olunur
 
@@ -31,15 +33,28 @@ POST /api/inv/import_upload_invoices.php
 
 | Sahə | Növ | Tələb olunur | Standart | Təsvir |
 |------|-----|--------------|----------|--------|
-| `id` | string | Bəli | avto | ERP-nizdəki qaimə ID-si (min 7 simvol). Qaiməni [yenidən göndərəndə](#sorğunu-yenidən-göndərmək) eyni ID-ni saxlayın |
-| `type` | string | Xeyr | `"default"` | Qaimə növü: `default`, `avans`, `goodsTransfer` |
-| `main_info` | string | Bəli | - | Əsas təsvir |
+| `id` | string | Bəli | - | ERP-nizdəki qaimə ID-si, şirkət daxilində unikal. Ən azı 7 ASCII simvolu, vergülsüz, kənarlarda boşluqsuz. Qaiməni [yenidən göndərəndə](#sorğunu-yenidən-göndərmək) eyni ID-ni saxlayın |
+| `type` | string | Xeyr | `"default"` | Qaimə növü: `default` və ya `avans`. `goodsTransfer` yalnız quraşdırmanız dəstəklədikdə işləyir |
+| `with_agent` | boolean | Xeyr | `false` | Agent vasitəsilə əməliyyat. Bütün quraşdırmalarda saxlanılmır |
+| `transp_reg_number` | string | Xeyr | - | Nəqliyyatın nömrəsi. Bütün quraşdırmalarda saxlanılmır |
+| `from_wh` | string | Xeyr | - | Mənbə anbarı (malların köçürülməsi üçün) |
+| `to_wh` | string | Xeyr | - | Təyinat anbarı (malların köçürülməsi üçün) |
+| `wh_field` | integer | Xeyr | `1` | Anbarın axtarışı: `1` = kodla, `2` = adla |
+| `main_serial`, `main_number` | string | Avansa istinad olduqda | - | Avans qaiməsinin seriyası və nömrəsi (məs., "MA2501" və "10000002") |
+| `main_qaime` | string | Avansa istinad olduqda | - | Bəzi quraşdırmalarda `main_serial` və `main_number` əvəzinə istifadə olunur ([Nümunə 4](#nümunə-4-avansa-əsaslanan-qaimə)) |
+| `main_info` | string | Bəli | - | Əsas qeyd |
+| `add_info` | string | Xeyr | - | Əlavə qeyd |
 | `seller` | string | Bəli | - | Satıcı VÖEN (10 rəqəm) |
 | `buyer` | string | Bəli | - | Alıcı VÖEN (10 rəqəm) |
 | `sum_subtotal1` | decimal | Bəli | - | Malların ümumi qiyməti |
+| `sum_aksiz` | decimal | Xeyr | `0` | Ümumi aksiz məbləği |
 | `sum_subtotal2` | decimal | Bəli | - | Aksiz sonrası ümumi məbləğ |
 | `sum_apply_vat_amount` | decimal | Xeyr | `0` | ƏDV tətbiq olunan məbləğ |
+| `sum_skip_vat_amount` | decimal | Xeyr | `0` | ƏDV-yə cəlb edilməyən məbləğ |
+| `sum_vat_zero` | decimal | Xeyr | `0` | ƏDV-yə 0 dərəcə ilə cəlb edilən məbləğ |
+| `sum_vat_free` | decimal | Xeyr | `0` | ƏDV-dən azad olunan məbləğ |
 | `sum_vat_amount` | decimal | Xeyr | `0` | Ödənilməli ümumi ƏDV |
+| `sum_ttax` | decimal | Xeyr | `0` | Yol vergisi məbləği |
 | `sum_total` | decimal | Bəli | - | Yekun ümumi məbləğ |
 | `items` | array | Bəli | - | Sətir məhsulları massivi |
 
@@ -52,12 +67,23 @@ POST /api/inv/import_upload_invoices.php
 | `unit` | string | Bəli | - | Ölçü vahidi (məs., "ədəd", "kq") |
 | `unit_price` | decimal | Bəli | - | Vahid qiyməti |
 | `quantity` | decimal | Bəli | - | Miqdar |
-| `barcode` | string | Bəli | - | Barkod (məhsul kodu + "000" ola bilər) |
+| `barcode` | string | Bəli | - | Barkod, yalnız rəqəmlər (məhsul kodu + "000" ola bilər). Boş saxlamayın |
 | `subtotal1` | decimal | Bəli | - | Ümumi qiymət |
+| `aksiz` | decimal | Xeyr* | `0` | Aksiz məbləği |
+| `aksizgrade` | decimal | Xeyr* | `0` | Aksiz dərəcəsi |
 | `subtotal2` | decimal | Bəli | - | Aksiz sonrası ümumi |
+| `exonerate_vat` | integer | Xeyr | `0` | Portal məbləğləri yenidən hesabladıqda istifadə olunur: `11` = ƏDV-yə cəlb edilmir, `12` = azaddır, `13` = 0 dərəcə |
 | `apply_vat_amount` | decimal | Xeyr | `0` | ƏDV tətbiq olunan məbləğ |
+| `skip_vat_amount` | decimal | Xeyr | `0` | ƏDV-yə cəlb edilməyən məbləğ |
+| `vat_zero` | decimal | Xeyr | `0` | ƏDV-yə 0 dərəcə ilə cəlb edilən məbləğ |
+| `vat_free` | decimal | Xeyr | `0` | ƏDV-dən azad olunan məbləğ |
 | `vat_amount` | decimal | Xeyr | `0` | Ödənilməli ƏDV |
+| `transport_tax` | decimal | Xeyr | `0` | Yol vergisi |
 | `total` | decimal | Bəli | - | Məhsul ümumi |
+
+*Portalın məhsul məbləğlərini olduğu kimi götürməsi üçün `aksiz` və `aksizgrade` sahələrinin hər ikisini, `0` olsa belə, göndərin. Əks halda portal onları yenidən hesablaya bilər.
+
+`sum_` sahələri məhsulların cəminə uyğun olmalıdır: `subtotal2 = subtotal1 + aksiz` və `total = subtotal2 + vat_amount + transport_tax`. ƏDV-ni yalnız `apply_vat_amount` üzrə hesablayın.
 
 ## Cavab
 
@@ -71,6 +97,10 @@ POST /api/inv/import_upload_invoices.php
   }
 }
 ```
+
+`data.id` prosesin ID-sidir. Onu saxlayın: imzaları yoxlamaq üçün lazım olacaq.
+
+Bu cavab yalnız sorğunun qəbul edildiyini göstərir. O, qaimənin e-taxes-a çatdığını və ya imzalandığını göstərmir.
 
 ## Nümunələr
 
@@ -241,7 +271,7 @@ Sonradan istinad edilə bilən avans ödənişi qaiməsi:
 
 ### Nümunə 4: Avansa Əsaslanan Qaimə
 
-Əvvəlki avans ödənişinə istinad edən yekun qaimə:
+Avans qaiməsinə istinad edən yekun qaimə. Avans və satış ayrı sənədlərdir, ona görə satışa ayrıca ERP ID verin və bütün sahələrini göndərin:
 
 ```json
 {
@@ -251,15 +281,38 @@ Sonradan istinad edilə bilən avans ödənişi qaiməsi:
   "use_old_sys": false,
   "invoices": [{
     "id": "2025012015600001",
-    "main_qaime": "AA24070000000",
-    "main_info": "Malların çatdırılması (avansa əsasən)",
+    "type": "default",
+    "main_serial": "MA2501",
+    "main_number": "10000002",
+    "main_info": "Sifariş 124",
     "seller": "1111111111",
-    "buyer": "2222222222"
+    "buyer": "2222222222",
+    "sum_subtotal1": 20,
+    "sum_aksiz": 0,
+    "sum_subtotal2": 20,
+    "sum_apply_vat_amount": 20,
+    "sum_vat_amount": 3.6,
+    "sum_total": 23.6,
+    "items": [{
+      "id": "4802562000",
+      "name": "A4 kağızı",
+      "unit": "bağlama",
+      "unit_price": 10,
+      "quantity": 2,
+      "barcode": "4802562000000",
+      "subtotal1": 20,
+      "aksiz": 0,
+      "aksizgrade": 0,
+      "subtotal2": 20,
+      "apply_vat_amount": 20,
+      "vat_amount": 3.6,
+      "total": 23.6
+    }]
   }]
 }
 ```
 
-**Qeyd:** `main_qaime` təqdim edildikdə və etibarlı olduqda, digər sahələrin əksəriyyəti boş ola bilər - portal avtomatik olaraq avans qaiməsindən məlumatları əldə edir.
+**Qeyd:** Bəzi quraşdırmalarda istinad bir sahədə göndərilir: `"main_qaime": "MA2501 10000002"`. Sizdə hansının istifadə olunduğunu bilmirsinizsə, support@amr.az ünvanına yazın.
 
 ### Nümunə 5: Sadələşdirilmiş Vergitutma - Çox Məhsullu Xidmətlər
 
@@ -408,7 +461,7 @@ Sadələşdirilmiş vergitutma istifadə edən şirkətlər üçün qaimə (ƏDV
 }
 ```
 
-**Qeyd:** Malların köçürülməsi üçün `seller` və `buyer` eyni VÖEN-dir (daxili köçürmə). `wh_field: 1` anbar koduna görə axtarış deməkdir.
+**Qeyd:** Malların köçürülməsi yalnız quraşdırmanız dəstəklədikdə işləyir. `seller` və `buyer` eyni VÖEN-dir (daxili köçürmə). `wh_field: 1` anbar koduna görə axtarış deməkdir.
 
 ### Nümunə 7: Partner İnteqrasiyası - Çox Məhsullu Qaimə
 
@@ -499,7 +552,7 @@ Partner öz müştəriləri üçün qaimə idarə edir (`phone` parametri tələ
 }
 ```
 
-**Qeyd:** Partnerlər autentifikasiya üçün `phone` parametrini (format: 994XXXXXXXXX) daxil etməlidirlər.
+**Qeyd:** Partnerlər `phone` parametrini (format: 994XXXXXXXXX) daxil etməlidirlər. O, adından işlədiyiniz şirkəti müəyyən edir.
 
 ### Nümunə 8: Aksizli Qaimə
 
@@ -623,7 +676,7 @@ curl -X POST https://company.vatportal.az/api/inv/import_upload_invoices.php \
   }'
 ```
 
-**Qeyd:** Token Portal → Profil → API-yə Giriş bölməsindən alınır. Token istifadə edildikdə sorğu gövdəsində istifadəçi adı/parol olmur.
+**Qeyd:** [Tokenin necə alındığına](./authentication.md#api-tokeninizi-əldə-etmək) baxın. Token istifadə edildikdə sorğu gövdəsində istifadəçi adı/parol olmur.
 
 ### Nümunə 10: Toplu Yükləmə - Çoxlu Qaimələr
 
@@ -767,9 +820,11 @@ Daha yaxşı performans üçün bir sorğuda çoxlu qaimə yükləyin:
 }
 ```
 
-Massiv `[37, 43]` bu xüsusi qaimə üçün xəta kodlarını ehtiva edir:
+Hər qaimə üçün bir cüt kod var, `[qaimə kodu, məhsul kodu]`:
 - `37` = Qaimə ID mövcud deyil
 - `43` = Məhsul adı boşdur
+
+`0` həmin mövqedə xəta olmadığını göstərir.
 
 [Tam xəta kodlarına baxın →](./error-codes.md)
 
@@ -780,8 +835,9 @@ Massiv `[37, 43]` bu xüsusi qaimə üçün xəta kodlarını ehtiva edir:
 | `5` | Yanlış istifadəçi adı/parol | İcazə məlumatlarını yoxlayın |
 | `6` | Qaimələr massivi boşdur | Ən azı bir qaimə əlavə edin |
 | `14` | Qaimə validasiya xətası | Qaimə məlumatlarını yoxlayın |
-| `15` | ASAN nömrəsi təyin edilməyib | Portalda ASAN telefonunu konfiqurasiya edin |
-| `17` | Qaimə imzalanmış qaiməsi ilə artıq portaldadır | Bu qaimə üçün heç nə etmək lazım deyil: o hazırdır |
+| `8` | `phone` ilə seçilən şirkətə giriş hüququ yoxdur | Şirkətin hesabınızda qeydiyyatdan keçdiyini yoxlayın |
+| `15` | Yararlı ASAN nömrəsi yoxdur | Portaldakı və `phone` sahəsindəki nömrəni yoxlayın |
+| `17` | Qaimələr və ya onlardan ən azı biri artıq portaldadır | [Hər imzanı yoxlayın](./error-codes.md#xəta-17-qaimə-artıq-portaldadır) |
 | `20` | Telefon Məşğuldur: bu ASAN İmza nömrəsində artıq proses gedir | Qaimələri işləyən proses bitdikdən sonra növbəti sorğu ilə göndərin |
 
 ## Yükləmə Axını
@@ -795,37 +851,121 @@ Massiv `[37, 43]` bu xüsusi qaimə üçün xəta kodlarını ehtiva edir:
 5. **İmzalama** - Elektron imza (PIN2 tələb olunur)
 6. **Tamamlama** - Qaime nömrəsi təyin edilir
 
-[`GET /job/read_proc_status`](./polling-guide.md) endpointindən istifadə edərək tərəqqini izləyin. Tövsiyə olunan tətbiq üçün [Polling Ən Yaxşı Təcrübələri](./polling-guide.md) baxın.
+[`POST /job/read_proc_status`](./polling-guide.md) endpointindən istifadə edərək tərəqqini izləyin. Tövsiyə olunan tətbiq üçün [Polling Ən Yaxşı Təcrübələri](./polling-guide.md) baxın.
 
-**Yalnız proses statusu 2 uğur deməkdir.** Proses statistikasındakı `invoice_signed: true` imzanın ASAN telefonunda (PIN2) təsdiqləndiyini göstərir, qaimənin e-taxes-da təsdiqləndiyini yox. İmzadan sonra portal imzalanmış qaiməni e-taxes-da axtarır; onu tapanda proses status 2 ilə bitir.
+**Status 2 və ya 3 olduqdan sonra [hər qaimənin imzasını yoxlayın](./polling-guide.md#hər-qaimənin-imzasını-yoxlayın).** Proses statistikasındakı `invoice_signed` bir qaiməyə deyil, bütün prosesə aiddir. PIN2-dən sonra portal imzalanmış qaiməni e-taxes-da təxminən 2 dəqiqə axtarır. İmzanı bu müddətdə təsdiqləyə bilməsə, qaimə artıq imzalanmış olsa belə, proses status 3 ilə bitir.
 
 ### Bir ASAN Nömrəsində Bir Proses
 
-Bir ASAN İmza nömrəsində eyni anda yalnız bir proses işləyə bilər. O işləyərkən eyni nömrə üçün yeni yükləmə `20` xətası (Telefon Məşğuldur) ilə rədd edilir.
+Bir ASAN İmza nömrəsində eyni anda yalnız bir proses işləyə bilər. O işləyərkən eyni nömrə üçün yeni yükləmə `20` xətası (Telefon Məşğuldur) ilə rədd edilir. Sorğu növbəyə alınmır. `upload` dəyəri `false` olduqda da bu yoxlama aparılır.
 
 - Hər qaimə üçün ayrı sorğu yox, bir neçə qaiməni bir sorğuda göndərin ([Nümunə 10](#nümunə-10-toplu-yükləmə---çoxlu-qaimələr) bölməsinə baxın).
 - Proses işləyərkən gələn qaimələri növbəti sorğuya qoyun və onu işləyən proses bitdikdən sonra göndərin.
 
 ### Sorğunu Yenidən Göndərmək
 
-Status 3 ilə bitən prosesi yenidən göndərişlə həll edirsiniz. Proses status 2 ilə bitənə qədər eyni sorğunu, eyni ERP qaimə ID-ləri ilə yenidən göndərin.
+Prosesdə imzalanmamış qalan qaimələri yenidən göndərişlə həll edirsiniz. Prosesin bitməsini gözləyin, [hər qaimənin imzasını yoxlayın](./polling-guide.md#hər-qaimənin-imzasını-yoxlayın) və yalnız imzalanmamış qaimələri bütün məlumatları və **eyni ERP ID-ləri** ilə yenidən göndərin.
 
 Yenidən göndərişdə portal əvvəlki göndərişin e-taxes-da yaratdığı qaralama qaiməni axtarır:
 
-- **Artıq imzalanıb:** portal uğur bildirir.
-- **Hələ imzalanmayıb:** portal onu imzalayır.
+- **Artıq imzalanıb:** portal imzanı qeydə alır. Yeni PIN2 tələb olunmur.
+- **Hələ imzalanmayıb:** portal həmin qaralamanı imzalamağınızı istəyir.
 
-Beləliklə, yenidən göndəriş ikinci qaimə yaratmır. Bir sorğuda yenidən göndərilən qaimələrlə yeni qaimələri qarışdırmaq olar.
+Beləliklə, eyni ID ilə yenidən göndəriş ikinci qaimə yaratmır. Eyni satış üçün yeni ID isə yarada bilər. Bir sorğuda yenidən göndərilən qaimələrlə yeni qaimələri qarışdırmaq olar, amma bir səhv qaimə bütün sorğunu dayandıra bilər.
 
-Portalda imzalanmış qaiməsi ilə artıq olan qaimə həqiqi təkrardır: yalnız həmin qaimə üçün portal `17` xətasını qaytarır, yəni o hazırdır. E-taxes qaimə məlumatlarını rədd edibsə (məsələn, `etx_exception`-da yanlış VÖEN), yenidən göndərməzdən əvvəl məlumatları düzəldin.
+Portal imzalanmamış qaimə üçün `17` xətasını qaytararsa, ID-ni dəyişməyin: support@amr.az ünvanına yazın. E-taxes qaimə məlumatlarını rədd edibsə (məsələn, `etx_exception`-da yanlış VÖEN), yenidən göndərməzdən əvvəl məlumatları düzəldin.
 
 Kod nümunəsi üçün [Polling Ən Yaxşı Təcrübələri](./polling-guide.md#sorğunu-yenidən-göndərmək) bölməsinə baxın.
 
+## Qaimələri Qaime Nömrələri ilə Oxumaq
+
+```
+POST /api/inv/read_invoices
+```
+
+Portaldakı qaimələri ERP ID və ya tarix üzrə tapır. Cavab itdikdə və ya satışlarınızı qaime nömrələri ilə tutuşdurmaq üçün istifadə edin. Bu sorğu e-taxes qovluqlarını deyil, portaldakı məlumatları oxuyur.
+
+| Parametr | Növ | Tələb olunur | Təsvir |
+|----------|-----|--------------|--------|
+| `username`, `password` | string | Token yoxdursa | Portal icazə məlumatları |
+| `phone` | string | Partnerlər və mühasiblər üçün | Şirkəti müəyyən edən ASAN İmza nömrəsi |
+| `ids` | array | Tarixlər yoxdursa | ERP qaimə ID-ləri |
+| `date_from`, `date_to` | string | `ids` yoxdursa | Qaimənin portalda yaradılma tarixi (dd.mm.yyyy) |
+| `page` | integer | Xeyr (standart: 1) | Səhifə nömrəsi, hər səhifədə ən çox 5 000 qeyd |
+
+Bir axtarış üsulu seçin: ya `ids`, ya da hər iki tarix.
+
+```json
+{
+  "username": "istifadəçi_adınız",
+  "password": "parolunuz",
+  "ids": ["ERP-000123"],
+  "page": 1
+}
+```
+
+**Cavab:**
+
+```json
+{
+  "res": 1,
+  "err_code": 0,
+  "err_msg": "",
+  "data": {
+    "invoices": [
+      {
+        "id": "ERP-000123",
+        "qaime": "MT2612 10000001",
+        "status": "submitted"
+      }
+    ],
+    "total": 1
+  }
+}
+```
+
+| Sahə | Təsvir |
+|------|--------|
+| `id` | ERP qaimə ID-niz. Nəticələri sırasına görə deyil, `id` üzrə tutuşdurun |
+| `qaime` | Qaime nömrəsi. Boş ola bilər |
+| `status` | `new`, `in_progress` və ya `submitted`. Bu, portalın daxili statusudur. İmzanı və ya alıcının təsdiqini göstərmir |
+| `data.total` | Bütün səhifələr üzrə uyğun qeydlərin sayı |
+
+## Göndərilməmiş Qaimələri Silmək
+
+```
+POST /api/inv/delete
+```
+
+Qaimələri e-taxes-dan deyil, portaldan silir. Yalnız cari şirkətin yeni, göndərilməmiş qaimələri silinə bilər. Əlaqəli qaimə yalnız portalda olmalıdır.
+
+1–500 fərqli ERP ID göndərin:
+
+```json
+{
+  "username": "istifadəçi_adınız",
+  "password": "parolunuz",
+  "ids": ["ERP-000126"]
+}
+```
+
+**Cavab:** nəticə dərhal, proses ID-si olmadan qaytarılır.
+
+```json
+{
+  "res": 1,
+  "err_code": 0,
+  "err_msg": ""
+}
+```
+
+Xətalar üçün [Silmə Xətaları](./error-codes.md#silmə-xətaları) bölməsinə baxın. Qaiməni e-taxes-dan silmək üçün [`/etx/delete`](./delete-etaxes-invoices.md) istifadə edin.
+
 ## Qeydlər
 
-- **Minimum ID Uzunluğu:** Qaimə ID ən azı 7 simvol olmalıdır
+- **Qaimə ID:** Ən azı 7 ASCII simvolu, şirkət daxilində unikal, vergülsüz
 - **VÖEN Formatı:** Tam olaraq 10 rəqəm olmalıdır
-- **Barkod:** Məhsul ID + "000" sonluğu ola bilər
+- **Barkod:** Yalnız rəqəmlər. Məhsul ID + "000" sonluğu ola bilər
 - **ƏDV Hesablanması:** Sistem cəmlərin uyğun gəldiyini yoxlayır
 
 ## Növbəti Addımlar

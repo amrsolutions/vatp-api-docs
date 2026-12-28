@@ -14,7 +14,7 @@ The VatPortal Partner Program allows integration partners to manage multiple end
 | **Subdomain** | `company.vatportal.az` | `partnername.vatportal.az` |
 | **Customer Context** | Single company (implicit) | Multiple customers (explicit via `phone`) |
 | **Authentication** | Username/password or token | Username/password or token |
-| **Phone Parameter** | Not required | **Required in ALL API calls** |
+| **Phone Parameter** | Only for reading downloaded qaimes | **Required in every invoice, qaime and process request** |
 | **Use Case** | Direct integration for one company | Service provider managing multiple companies |
 
 ## How Partner Integration Works
@@ -79,7 +79,7 @@ curl -X POST https://partnername.vatportal.az/api/inv/import_upload_invoices.php
   }'
 ```
 
-**Key Difference:** Partners must **always include the `phone` parameter** in every API call.
+**Key Difference:** Partners **always include the `phone` parameter** in invoice, qaime and process requests.
 
 ## Required Changes to API Calls
 
@@ -102,66 +102,46 @@ curl -X POST https://partnername.vatportal.az/api/inv/import_upload_invoices.php
 }
 ```
 
-## All Endpoints Require Phone Parameter
+## Endpoints That Need the Phone Parameter
 
-The `phone` parameter must be included in **ALL** API endpoints when using partner credentials:
+Include `phone` in every invoice, qaime and process request, also when you use a token. The same rule applies to accountants who work for several companies:
 
 ### Invoice Operations
 - ✅ `POST /inv/import_upload_invoices.php` - Include `phone`
-- ✅ `GET /inv/read_invoices` - Include `phone`
-- ✅ `DELETE /inv/delete` - Include `phone`
+- ✅ `POST /inv/read_invoices` - Include `phone`
+- ✅ `POST /inv/delete` - Include `phone`
 
 ### E-taxes Integration
 - ✅ `POST /etx/import` - Include `phone`
-- ✅ `GET /etx/read_invoices` - Include `phone`
-- ✅ `DELETE /etx/delete` - Include `phone`
+- ✅ `POST /etx/read_invoices` - Include `phone`
+- ✅ `POST /etx/delete` - Include `phone`
 
 ### Process Monitoring
-- ✅ `GET /job/read_proc_status` - Include `phone`
-- ✅ `GET /job/read_proc_data` - Include `phone`
+- ✅ `POST /job/read_proc_status` - Include `phone`
+- ✅ `POST /job/read_proc_data` - Include `phone`
 
 ### Authentication Token Renewal
-- ✅ `GET /auth/reset_start.php` - Include `phone` in query string
-- ✅ `POST /auth/reset_confirm.php` - Include `phone`
+Token renewal is for your own partner account, so it needs only your `login`, not `phone`. See [Authentication](./authentication.md#token-renewal-2fa-flow).
 
 ## Error Handling
 
-### Missing Phone Parameter
-
-If a partner makes an API call without the `phone` parameter:
+Errors return `res: 0` and an `err_code`. `err_msg` can be empty, so use the code:
 
 ```json
 {
   "res": 0,
-  "err_code": 15,
-  "err_msg": "Phone number required for partner accounts",
-  "data": null
+  "err_code": 8,
+  "err_msg": ""
 }
 ```
 
-### Invalid Phone Number
+| Code | Meaning | What to check |
+|------|---------|---------------|
+| `8` | Your account has no access to the company selected with `phone` | The company is registered under your partner account and approved |
+| `15` | The number was not found among the registered ASAN İmza numbers, or can't be used | The number is added in the portal and written as `994XXXXXXXXX` |
+| `100` | Your partner balance is not enough for the download | Your balance, or contact your account manager |
 
-If the phone number is not registered for the partner:
-
-```json
-{
-  "res": 0,
-  "err_code": 16,
-  "err_msg": "Phone number not found or not authorized for this partner",
-  "data": null
-}
-```
-
-### Phone Number Format Error
-
-```json
-{
-  "res": 0,
-  "err_code": 17,
-  "err_msg": "Invalid phone number format. Use 994XXXXXXXXX",
-  "data": null
-}
-```
+See [all error codes](./error-codes.md).
 
 ## Complete Example: Partner Upload Invoice
 
@@ -184,12 +164,12 @@ If the phone number is not registered for the partner:
       "sum_total": 1180.00,
       "items": [
         {
-          "id": "PROD001",
+          "id": "1000000001",
           "name": "Product Name",
           "unit": "pcs",
           "unit_price": 10.00,
           "quantity": 100,
-          "barcode": "PROD001000",
+          "barcode": "1000000001000",
           "subtotal1": 1000.00,
           "subtotal2": 1000.00,
           "apply_vat_amount": 1000.00,
@@ -236,7 +216,7 @@ Contact VatPortal support to convert your account to a partner account.
 Add all your customers through the VatPortal partner portal.
 
 ### Step 3: Update Your Integration
-Add the `phone` parameter to **all** API calls:
+Add the `phone` parameter to every invoice, qaime and process request:
 
 ```javascript
 // Before (Enterprise)
@@ -267,5 +247,5 @@ For partner program inquiries:
 
 ---
 
-**Last Updated:** December 28, 2025
+**Last Updated:** December 28, 2026
 **Applies to:** Partner Program participants

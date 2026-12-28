@@ -59,46 +59,39 @@ curl -X POST https://company.vatportal.az/api/inv/read_invoices \
 
 ## API Tokeninizi Əldə Etmək
 
-### Addım 1: Portal Parametrlərinə Daxil Olun
+İki fərqli məlumat var. Onları qarışdırmayın:
+
+| Məlumat | Haradan alınır | Nə üçündür |
+|---------|----------------|------------|
+| **Məxfi API açarı** | Portalda özünüz təyin edirsiniz | Token sorğusunu imzalayır. ERP sistemində saxlayın. Onu heç vaxt sorğuda göndərməyin və jurnala yazmayın |
+| **Giriş tokeni** | API qaytarır | Hər sorğunun `x-vatpapikey` başlığında göndərilir |
+
+### Məxfi Açarı Təyin Edin
 
 1. `https://yourcompany.vatportal.az` ünvanında VatPortal-a daxil olun
-2. **Profil → API-yə Giriş** bölməsinə keçin
+2. Yuxarı sağ küncdə istifadəçi menyusunu açın və **API-yə giriş** bölməsini seçin
+3. **Açar** sahəsinə öz açarınızı daxil edin və ya onu avtomatik yaradın
+4. **Yadda saxla** düyməsini basın və açarı ERP sistemində təhlükəsiz saxlayın
 
-### Addım 2: Token Yaradın
+### Tokeni Alın
 
-İki seçiminiz var:
-
-**Seçim A: Avtomatik yaratma**
-```
-1. "Avtomatik yarat" düyməsini basın
-2. "Yadda saxla" düyməsini basın
-3. Yaradılmış hash açarını kopyalayın
-```
-
-**Seçim B: Xüsusi hash**
-```
-1. Öz hash açarınızı daxil edin (təhlükəsiz mətn)
-2. "Yadda saxla" düyməsini basın
-3. Bu hash-dən token kimi istifadə edin
-```
-
-### Addım 3: Tokendən İstifadə Edin
-
-Tokeni sorğu başlıqlarına əlavə edin:
+Aşağıdakı [yeniləmə addımlarını](#token-yeniləməsi-2fa-axını) yerinə yetirin. İlk tokeni də, sonrakı tokenləri də bu addımlarla alırsınız. Sonra tokeni hər sorğu ilə göndərin:
 
 ```
-x-vatpapikey: yaradılmış_tokeniniz
+x-vatpapikey: giriş_tokeniniz
 ```
 
 ## Token Yeniləməsi (2FA Axını)
 
-Tokeninizi proqramlı şəkildə yeniləmək/yenidən yaratmaq lazımdırsa:
+Tokeni öz proqramınızdan almaq və ya mövcud tokeni dəyişdirmək üçün:
 
 ### Addım 1: Yeniləməni Başladın
 
 ```bash
 curl -X GET "https://company.vatportal.az/api/auth/reset_start.php?login=istifadəçi_adınız"
 ```
+
+İstifadəçi adını URL üçün kodlaşdırın. Parolu və məxfi açarı URL-də heç vaxt göndərməyin.
 
 **Cavab:**
 ```json
@@ -107,16 +100,18 @@ curl -X GET "https://company.vatportal.az/api/auth/reset_start.php?login=istifad
 }
 ```
 
+`plain_value` dəyərini dəyişmədən götürün. Boşdursa, dayanın və portalda istifadəçi adını, məxfi açarın ayarlarını yoxlayın.
+
 ### Addım 2: İmzanı Hesablayın
 
-Çağırışı imzalamaq üçün HMAC-SHA256 istifadə edin:
+Çağırışı imzalamaq üçün HMAC-SHA256 istifadə edin. Mesaj JSON dırnaqları olmadan `plain_value` dəyəri, açar isə məxfi API açarınızdır. Nəticə kiçik hərflərlə yazılmış 64 onaltılıq simvoldan ibarətdir:
 
 ```javascript
 // JavaScript nümunəsi
 const crypto = require('crypto');
 
 const plainValue = "təsadüfi_çağırış_mətni_xyz";
-const secretHash = "portaldan_gizli_hash";
+const secretHash = "məxfi_api_açarınız";
 
 const signature = crypto
   .createHmac('sha256', secretHash)
@@ -132,7 +127,7 @@ import hmac
 import hashlib
 
 plain_value = "təsadüfi_çağırış_mətni_xyz"
-secret_hash = "portaldan_gizli_hash"
+secret_hash = "məxfi_api_açarınız"
 
 signature = hmac.new(
     secret_hash.encode(),
@@ -164,6 +159,8 @@ curl -X POST https://company.vatportal.az/api/auth/reset_confirm.php \
 ### Addım 4: Tətbiqinizi Yeniləyin
 
 Tətbiqinizin konfiqurasiyasında köhnə tokeni yeni tokenlə əvəz edin.
+
+Boş `token` yeniləmənin alınmadığını bildirir. İşlək tokeni boş dəyərlə əvəz etməyin.
 
 ## Təhlükəsizlik Ən Yaxşı Təcrübələri
 
@@ -198,29 +195,20 @@ Tətbiqinizin konfiqurasiyasında köhnə tokeni yeni tokenlə əvəz edin.
 **Səbəblər:**
 - Yanlış istifadəçi adı/parol
 - Yanlış və ya vaxtı keçmiş token
-- Token portal konfiqurasiyasına uyğun gəlmir
+- `x-vatpapikey` başlığında giriş tokeni əvəzinə məxfi API açarı göndərilib
 
 **Həll:**
 1. Portalda icazə məlumatlarını yoxlayın
 2. Tokenlər üçün: yenidən yaradın və yeniləyin
 3. Parol üçün: portal vasitəsilə sıfırlayın
 
-### Autentifikasiya Xətası (Xəta 7)
+### Şirkət Tapılmadı (Xəta 7)
 
-```json
-{
-  "err_code": 7,
-  "err_msg": "Autentifikasiya xətası"
-}
-```
+Portal bu sorğu üçün şirkəti tapmadı. Subdomeni və hesabı yoxlayın.
 
-**Səbəblər:**
-- Daxili autentifikasiya sistemi problemi
-- Hesab deaktiv edilib
+### Şirkətə Giriş Hüququ Yoxdur (Xəta 8)
 
-**Həll:**
-- VatPortal dəstəyi ilə əlaqə saxlayın
-- Portalda hesab statusunu yoxlayın
+Hesabınızın `phone` ilə seçilən şirkətə giriş hüququ yoxdur. Partnerlər və mühasiblər: şirkətin hesabınızda qeydiyyatdan keçdiyini yoxlayın.
 
 ## Kod Nümunələri
 
@@ -331,7 +319,6 @@ curl -X POST https://company.vatportal.az/api/inv/read_invoices \
   -d '{
     "username": "test",
     "password": "test",
-    "ids": [],
     "date_from": "01.01.2025",
     "date_to": "01.01.2025"
   }'
@@ -341,7 +328,6 @@ curl -X POST https://company.vatportal.az/api/inv/read_invoices \
   -H "x-vatpapikey: tokeniniz" \
   -H "Content-Type: application/json" \
   -d '{
-    "ids": [],
     "date_from": "01.01.2025",
     "date_to": "01.01.2025"
   }'
@@ -354,7 +340,7 @@ Uğurlu olsa, `err_code: 0` cavabı alacaqsınız.
 | Problem | Həll |
 |---------|------|
 | "Yanlış icazə məlumatları" | Portalda istifadəçi adı/parolu yoxlayın |
-| "Token işləmir" | Portal parametrlərində tokeni yenidən yaradın |
+| "Token işləmir" | [Yeniləmə addımları](#token-yeniləməsi-2fa-axını) ilə yeni token alın |
 | "Boş cavab" | Token yeniləmə prosesinin uğurlu olduğunu yoxlayın |
 | "401 İcazəsiz" | `x-vatpapikey` başlığının düzgün təyin edildiyinə əmin olun |
 

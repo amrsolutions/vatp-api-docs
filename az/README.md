@@ -12,7 +12,7 @@ API AMR Solutions-ın ERP sistemlərini e-taxes.gov.az ilə birləşdirən platf
 
 **5 dəqiqədə başlayın** • Mürəkkəb quraşdırma yoxdur • İstehsal üçün hazırdır
 
-[**🚀 Sürətli Başlanğıc Bələdçisi**](./quickstart.md) &nbsp;&nbsp;&nbsp; [**🤝 Mən Partnerəm**](./partner-integration.md) &nbsp;&nbsp;&nbsp; [**📞 Dəstək Alın**](#dəstək)
+[**🚀 Sürətli Başlanğıc Bələdçisi**](./quickstart.md) &nbsp;&nbsp;&nbsp; [**🤝 Mən Partnerəm**](./partner-integration.md) &nbsp;&nbsp;&nbsp; [**📞 Dəstək Alın**](#-dəstək)
 
 ### 🧪 İnteraktiv API Testi
 
@@ -68,21 +68,21 @@ API AMR Solutions-ın ERP sistemlərini e-taxes.gov.az ilə birləşdirən platf
 - ✅ 2FA yeniləməsi ilə token əsaslı autentifikasiya
 - ✅ 18% ƏDV və sadələşdirilmiş vergitutma dəstəyi
 
-## 🆕 v8.0-da Yeniliklər
+## 🆕 v9.1-də Yeniliklər
 
-**Buraxılış:** 7 Avqust 2025
+**Buraxılış:** 28 Dekabr 2026
 
-- Endirmə metoduna **qaimə statusuna görə** filtrasiya əlavə edildi
-- Endirmə metoduna **qaimə növü/tipinə görə** filtrasiya əlavə edildi
-- `inc_status` və `exc_status` parametrləri təkmilləşdirildi
-- `inc_kinds` və `exc_kinds` parametrləri təkmilləşdirildi
-- Toplu qaimə endirmələri üzərində daha yaxşı nəzarət
+- Bütün oxuma və silmə endpointləri `POST` kimi təsvir olunur
+- Sorğunu yenidən göndərməzdən əvvəl [hər qaimənin imzasını yoxlamaq](./polling-guide.md#hər-qaimənin-imzasını-yoxlayın) qaydası
+- **Məxfi API açarı** ilə **giriş tokeni** arasındakı fərq
+- Silmə kodları daxil olmaqla tam [xəta kodları](./error-codes.md)
+- Yeni bölmələr: [qaimələri oxumaq](./import-upload-invoices.md#qaimələri-qaime-nömrələri-ilə-oxumaq) və [göndərilməmiş qaimələri silmək](./import-upload-invoices.md#göndərilməmiş-qaimələri-silmək)
 
 [Tam dəyişikliklər jurnalı →](./CHANGELOG.md)
 
 ---
 
-**Versiya:** 8.0 • **Son Yenilənmə:** 7 Avqust 2025 • **Əsas URL:** `https://<şirkət>.vatportal.az/api`
+**Versiya:** 9.1 • **Son Yenilənmə:** 28 Dekabr 2026 • **Əsas URL:** `https://<şirkət>.vatportal.az/api`
 
 ## 📋 Sənədləşmə Naviqasiyası
 
@@ -110,25 +110,27 @@ API AMR Solutions-ın ERP sistemlərini e-taxes.gov.az ilə birləşdirən platf
 
 ## 📡 Mövcud Endpointlər
 
+Bütün endpointlər `POST` metodundan istifadə edir. Yalnız `GET /auth/reset_start.php` istisnadır.
+
 ### Qaimə İdarəetməsi
 - [`POST /inv/import_upload_invoices.php`](./import-upload-invoices.md#endpoint) - Qaimələri idxal və yükləmə
-- [`GET /inv/read_invoices`](./import-upload-invoices.md#read-invoices-with-qaime-numbers) - Qaime nömrələri ilə qaimələri oxumaq
-- [`DELETE /inv/delete`](./import-upload-invoices.md#delete-unsubmitted-invoices) - Təqdim edilməmiş qaimələri ERP ID-yə görə silmək
+- [`POST /inv/read_invoices`](./import-upload-invoices.md#qaimələri-qaime-nömrələri-ilə-oxumaq) - Qaime nömrələri ilə qaimələri oxumaq
+- [`POST /inv/delete`](./import-upload-invoices.md#göndərilməmiş-qaimələri-silmək) - Təqdim edilməmiş qaimələri ERP ID-yə görə silmək
 
 ### Proses Monitorinqi
-- [`GET /job/read_proc_status`](./polling-guide.md) - Proses statusunu yoxlamaq
-- [`GET /job/read_proc_data`](./polling-guide.md) - Ətraflı proses məlumatlarını əldə etmək
+- [`POST /job/read_proc_status`](./polling-guide.md) - Proses statusunu yoxlamaq
+- [`POST /job/read_proc_data`](./polling-guide.md#hər-qaimənin-imzasını-yoxlayın) - Hər qaimənin imzasını yoxlamaq
 
 💡 **Ən yaxşı təcrübələri öyrənin:** [Polling Bələdçisi](./polling-guide.md) - Tövsiyə olunan polling intervalları, eksponensial geri çəkilmə və xəta idarəetməsi
 
 ### E-taxes İnteqrasiyası
-- [`POST /etx/import`](./download-from-etaxes.md#addım-1-yükləmə-prosesini-başladın) - Onlayn sistemdən qaimələri endirmək (v7.0)
-- [`GET /etx/read_invoices`](./download-from-etaxes.md#addım-2-yüklənmiş-qaimə-məlumatlarını-oxuyun) - Xam qaime məlumatlarını oxumaq (v7.0+)
-- [`DELETE /etx/delete`](./delete-etaxes-invoices.md#endpoint) - Qaimələri seriya/nömrəyə görə silmək
+- [`POST /etx/import`](./download-from-etaxes.md#addım-1-yükləmə-prosesini-başlatın) - Onlayn sistemdən qaimələri endirmək (v7.0)
+- [`POST /etx/read_invoices`](./download-from-etaxes.md#addım-2-yüklənmiş-qaimə-məlumatlarını-oxuyun) - Xam qaime məlumatlarını oxumaq (v7.0+)
+- [`POST /etx/delete`](./delete-etaxes-invoices.md#endpoint) - Qaimələri seriya/nömrəyə görə silmək
 
 ### Autentifikasiya
-- [`GET /auth/reset_start.php`](./authentication.md#addım-1-token-yeniləməsini-başladın) - Token yeniləməsini başlatmaq
-- [`POST /auth/reset_confirm.php`](./authentication.md#addım-2-token-yeniləməsini-təsdiq-edin) - Token yeniləməsini təsdiqləmək
+- [`GET /auth/reset_start.php`](./authentication.md#addım-1-yeniləməni-başladın) - Token yeniləməsini başlatmaq
+- [`POST /auth/reset_confirm.php`](./authentication.md#addım-3-yeniləməni-təsdiqləyin) - Token yeniləməsini təsdiqləmək
 
 ## 🌍 Dəstəklənən Qaimə Növləri
 
@@ -136,10 +138,11 @@ API AMR Solutions-ın ERP sistemlərini e-taxes.gov.az ilə birləşdirən platf
 |------|--------|
 | `defaultInvoice` | Standart mal/xidmət qaiməsi |
 | `advanceInvoice` | Avans ödənişi qaiməsi |
-| `goodsTransfer` | Anbarlar arası mal köçürməsi |
 | `returnInvoice` | Məhsul qaytarma qaiməsi |
 | `agent` | Agent/komissiya satışı |
 | `exportNoteInvoice` | İxrac qeydi ilə ixrac |
+
+Bu kodlar endirmə filtrləri üçündür. Qaiməni idxal edərkən `type` dəyəri `default` və ya `avans` olur (sisteminiz dəstəkləyirsə, `goodsTransfer`).
 
 [Bütün qaimə növlərinə baxın →](./invoice-types.md)
 
@@ -191,7 +194,7 @@ Hazırda VatPortal API birbaşa HTTP sorğuları tələb edir. İcma SDK-ları:
 - **Python** - Tezliklə
 - **C#/.NET** - Tezliklə
 
-SDK-ya töhfə vermək istəyirsiniz? [Dəstəklə əlaqə saxlayın](#dəstək)
+SDK-ya töhfə vermək istəyirsiniz? [Dəstəklə əlaqə saxlayın](#-dəstək)
 
 ## 📞 Dəstək
 
@@ -208,5 +211,5 @@ Bu API qeydiyyatdan keçmiş VatPortal abunəçiləri üçün əlçatandır. İc
 ---
 
 **Hazırlayan:** AMR Solutions
-**API Versiyası:** 8.0
-**Sənədləşmə Versiyası:** 8.0.0
+**API Versiyası:** 9.1
+**Sənədləşmə Versiyası:** 9.1.0

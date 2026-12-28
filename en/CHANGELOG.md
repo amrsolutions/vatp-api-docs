@@ -2,6 +2,35 @@
 
 All notable changes to VatPortal API are documented here.
 
+## [9.1] - 2026-12-28
+
+The documentation now follows version 9.1 of the Portal API guide. **Check your integration against the points marked with ⚠️.**
+
+### Changed
+- ⚠️ **All reading and deleting endpoints use `POST`:** `/inv/read_invoices`, `/etx/read_invoices`, `/job/read_proc_status`, `/job/read_proc_data`, `/inv/delete` and `/etx/delete`. Only `/auth/reset_start.php` uses `GET`.
+- ⚠️ **`Is_signed`** in `/etx/delete` is written with a capital **I**. The letter case matters.
+- ⚠️ **`/etx/read_invoices` needs `phone` for every account**, and the page parameter is `page`, not `from`.
+- ⚠️ **The secret API key is not the access token.** Set the key in the portal, use it to [get a token](./authentication.md#getting-your-api-token), and send only the token in `x-vatpapikey`.
+- ⚠️ **Error 17** does not always mean that an invoice is signed. Depending on your installation, one existing ERP ID can reject the whole request. See [Error 17](./error-codes.md#error-17-already-in-the-portal).
+- **Resending:** check each invoice's signature first, then resend only the unsigned invoices with the same ERP IDs. This replaces the advice of 2026-12-14 to resend until status 2.
+- **`err_code: 14`** returns a pair for each invoice: `[invoice code, item code]`.
+- **Error codes** 6–12, 15, 16, 21, 22, 50–65 and 100 are described as they work now. Code 19 belongs to `/etx/delete` and means that the list doesn't match.
+- **Advance references** use `main_serial` and `main_number`, or `main_qaime` on some installations. Send all fields of the sale.
+- To import an advance invoice, `type` is `avans`. `advanceInvoice` is only a download filter.
+
+### Added
+- [Check each invoice's signature](./polling-guide.md#check-each-invoices-signature) with `/job/read_proc_data`, with a code example
+- [Read invoices with qaime numbers](./import-upload-invoices.md#read-invoices-with-qaime-numbers) and [Delete unsubmitted invoices](./import-upload-invoices.md#delete-unsubmitted-invoices)
+- [Deletion errors](./error-codes.md#deletion-errors)
+- Process status `0` (waiting)
+- Statuses `cancelationRefused` and `correctionRefused`
+- Fields `exonerate_vat` and `upl_wo_pck`
+
+### Fixed
+- Examples used product codes and barcodes with letters. The API accepts only digits.
+
+---
+
 ## Documentation Fixes - 2026-12-14
 
 The documentation now matches how the API works.
@@ -75,7 +104,7 @@ POST /api/etx/import
 }
 
 // Read downloaded data
-GET /api/etx/read_invoices
+POST /api/etx/read_invoices
 {
   "phone": "994501234567",
   "procId": 123
@@ -98,7 +127,7 @@ None - entirely new endpoints.
 ### Use Cases
 ```json
 // Delete draft invoices
-DELETE /api/inv/delete
+POST /api/inv/delete
 {
   "ids": ["INV-2024-001", "INV-2024-002"]
 }

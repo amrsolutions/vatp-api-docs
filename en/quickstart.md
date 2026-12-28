@@ -24,13 +24,8 @@ This guide covers **enterprise customer integration**. Partners should follow th
 Upon subscription, you'll receive:
 - Username
 - Password
-- API Token (optional, for header-based auth)
 
-To generate/view your API token:
-1. Log into VatPortal
-2. Go to **Profile → Access to API**
-3. Click "Generate automatically" or enter custom hash
-4. Click "Save"
+To use a token instead of the password, set a secret API key in the portal and [get a token](./authentication.md#getting-your-api-token).
 
 ## Step 2: Make Your First Request
 
@@ -52,12 +47,12 @@ curl -X POST https://yourcompany.vatportal.az/api/inv/import_upload_invoices.php
       "sum_subtotal2": 100,
       "sum_total": 100,
       "items": [{
-        "id": "PROD-001",
+        "id": "1000000001",
         "name": "Test Product",
         "unit": "pcs",
         "unit_price": 100,
         "quantity": 1,
-        "barcode": "PROD-001000",
+        "barcode": "1000000001000",
         "subtotal1": 100,
         "subtotal2": 100,
         "total": 100
@@ -84,7 +79,7 @@ The `id` field is your process ID. Use it to check status.
 ## Step 3: Check Process Status
 
 ```bash
-curl -X GET https://yourcompany.vatportal.az/api/job/read_proc_status \
+curl -X POST https://yourcompany.vatportal.az/api/job/read_proc_status \
   -H "Content-Type: application/json" \
   -d '{
     "username": "your_username",
@@ -101,7 +96,7 @@ curl -X GET https://yourcompany.vatportal.az/api/job/read_proc_status \
   "err_code": 0,
   "data": {
     "status": 2,
-    "status_desc": "Process completed successfully",
+    "status_desc": "Process Finalized Successfully",
     "stats": {
       "imported": 1,
       "packet_created": 0,
@@ -112,6 +107,8 @@ curl -X GET https://yourcompany.vatportal.az/api/job/read_proc_status \
 ```
 
 **Status Codes:**
+- `0` = Waiting
+- `1` = Running
 - `2` = Completed successfully
 - `3` = Completed with error
 
@@ -138,12 +135,12 @@ curl -X POST https://yourcompany.vatportal.az/api/inv/import_upload_invoices.php
       "sum_vat_amount": 21.24,
       "sum_total": 139.24,
       "items": [{
-        "id": "PROD-001",
+        "id": "1000000001",
         "name": "Product Name",
         "unit": "pcs",
         "unit_price": 118,
         "quantity": 1,
-        "barcode": "PROD-001000",
+        "barcode": "1000000001000",
         "subtotal1": 118,
         "subtotal2": 118,
         "apply_vat_amount": 118,
@@ -158,7 +155,7 @@ curl -X POST https://yourcompany.vatportal.az/api/inv/import_upload_invoices.php
 1. Confirm PIN1 code (sent to ASAN phone)
 2. Confirm PIN2 code for signing
 
-Monitor process status to see these steps.
+Monitor process status to see these steps. When the process ends, [check each invoice's signature](./polling-guide.md#check-each-invoices-signature).
 
 ## Step 5: Retrieve Qaime Number
 
@@ -183,7 +180,8 @@ curl -X POST https://yourcompany.vatportal.az/api/inv/read_invoices \
   "data": {
     "invoices": [{
       "id": "INV-2025-001",
-      "qaime": "AA25010000123"
+      "qaime": "MT2501 10000123",
+      "status": "submitted"
     }],
     "total": 1
   }
@@ -225,7 +223,7 @@ curl -X POST https://yourcompany.vatportal.az/api/inv/import_upload_invoices.php
   }
 }
 ```
-**Fix:** Invoice ID missing (37) and item name empty (43). See [error codes](./error-codes.md)
+**Fix:** The pair holds one invoice code and one item code. Here the invoice ID is missing (37) and the item name is empty (43). See [error codes](./error-codes.md)
 
 ### Error 6: Empty invoices array
 ```json

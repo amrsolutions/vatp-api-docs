@@ -18,19 +18,19 @@ Bu funksiya aşağıdakılar üçün faydalıdır:
 E-taxes-dan qaimələrin yüklənməsi iki API çağırışı tələb edir:
 
 1. **Yükləməni Başlatın** (`POST /etx/import`) - Yükləmə prosesini başladır
-2. **Yüklənmiş Məlumatları Oxuyun** (`GET /etx/read_invoices`) - Tam qaimə məlumatlarını əldə edir
+2. **Yüklənmiş Məlumatları Oxuyun** (`POST /etx/read_invoices`) - Tam qaimə məlumatlarını əldə edir
 
 ---
 
 ## Autentifikasiya və Müştəri Konteksti
 
 ### Korporativ Müştərilər üçün
-- **`phone` parametri lazım deyil** - öz şirkətinizin məlumatları üzərində əməliyyat aparır
+- **Yükləməni başlatmaq üçün `phone` lazım deyil**, amma [yüklənmiş məlumatları oxuyanda](#addım-2-yüklənmiş-qaimə-məlumatlarını-oxuyun) məcburidir
 - `username`/`password` və ya token autentifikasiyasından istifadə edin
 - Subdomen formatı: `company.vatportal.az`
 
-### Partnerlər üçün
-- **`phone` parametri bütün API çağırışlarında TƏLƏb OLUNUR**
+### Partnerlər və Mühasiblər üçün
+- **`phone` parametri bütün API çağırışlarında TƏLƏB OLUNUR**
 - Hansı müştəri adından əməliyyat apardığınızı müəyyən edir
 - Format: `994XXXXXXXXX` (ASAN telefon nömrəsi)
 - Subdomen formatı: `partnername.vatportal.az`
@@ -56,13 +56,16 @@ POST https://<company>.vatportal.az/api/etx/import
 | `phone` | ASAN telefon nömrəsi (format: 994XXXXXXXXX) **[Yalnız partnerlər üçün]** | Partnerlər: Bəli<br>Korporativ: Xeyr | - |
 | `date_from` | E-taxes-da qaimənin yaradılma başlanğıc tarixi (dd.mm.yyyy və ya dd.mm.yyyy hh:mm) | Bəli | - |
 | `date_to` | E-taxes-da qaimənin yaradılma bitmə tarixi (dd.mm.yyyy və ya dd.mm.yyyy hh:mm) | Bəli | - |
-| `dir` | Qovluq növü: `0` = Daxil olan, `1` = Göndərilmiş | Bəli | `0` |
+| `dir` | Qovluq növü: `0` = Daxil olan, `1` = Göndərilmiş | Xeyr | `0` |
 | `inc_kinds` | **[v8.0]** Yalnız bu qaimə növlərini daxil edin (vergüllə ayrılmış) | Xeyr | - |
 | `exc_kinds` | **[v8.0]** Bu qaimə növlərini çıxarın (vergüllə ayrılmış) | Xeyr | - |
 | `inc_status` | **[v8.0]** Yalnız bu statusları daxil edin (vergüllə ayrılmış) | Xeyr | - |
 | `exc_status` | **[v8.0]** Bu statusları çıxarın (vergüllə ayrılmış) | Xeyr | - |
+| `use_old_sys` | Köhnə e-taxes sistemindən istifadə et | Xeyr | `false` |
 
 **Qeyd:** `inc_kinds` parametri `exc_kinds` parametrini ləğv edir. `inc_status` parametri `exc_status` parametrini ləğv edir.
+
+Tarix aralığı bir ildən çox olmamalı, tarixlər gələcəyə düşməməlidir. Bu funksiya portalınızda aktiv olmalıdır. O, sənədləri təsdiqləmir və imzalamır.
 
 ### Sorğu Nümunəsi
 
@@ -106,7 +109,7 @@ POST https://<company>.vatportal.az/api/etx/import
 }
 ```
 
-`id` sahəsi proses ID-ni ehtiva edir. Yükləmə gedişatını izləmək üçün [Proses Statusunu Oxuyun](./import-upload-invoices.md#proses-statusunu-izləyin) endpointindən istifadə edin.
+`id` sahəsi proses ID-ni ehtiva edir. Yükləmə gedişatını izləmək üçün [`POST /job/read_proc_status`](./polling-guide.md) endpointindən istifadə edin.
 
 ---
 
@@ -115,84 +118,51 @@ POST https://<company>.vatportal.az/api/etx/import
 ### Endpoint
 
 ```
-GET https://<company>.vatportal.az/api/etx/read_invoices
+POST https://<company>.vatportal.az/api/etx/read_invoices
 ```
 
 ### Sorğu Parametrləri
 
 **Proses ID** və ya **tarix aralığı** üzrə axtarış edə bilərsiniz:
 
-#### Variant A: Proses ID üzrə Axtarış
-
 | Parametr | Təsvir | Tələb olunur |
 |----------|--------|--------------|
-| `username` | Portal istifadəçi adı | Bəli |
-| `password` | Portal parolu | Bəli |
-| `phone` | ASAN telefon nömrəsi (format: 994XXXXXXXXX) **[Yalnız partnerlər üçün]** | Partnerlər: Bəli<br>Korporativ: Xeyr |
-| `procId` | Yükləmə sorğusundan proses ID | Bəli |
+| `username` | Portal istifadəçi adı | Bəli (tokenlə lazım deyil) |
+| `password` | Portal parolu | Bəli (tokenlə lazım deyil) |
+| `phone` | Portalda qeydiyyatdan keçmiş ASAN telefon nömrəsi (format: 994XXXXXXXXX) | **Bəli, bütün hesablar üçün** |
+| `procId` | Yükləmə sorğusundan proses ID | Tarixlər yoxdursa, bəli |
+| `date_from` | Başlanğıc tarixi (dd.mm.yyyy) | `procId` yoxdursa, bəli |
+| `date_to` | Bitmə tarixi (dd.mm.yyyy) | `procId` yoxdursa, bəli |
 | `dir` | Qovluq növü: `0` = Daxil olan, `1` = Göndərilmiş | Xeyr (standart: 0) |
+| `page` | Səhifə nömrəsi (1-dən başlayır) | Xeyr (standart: 1) |
 
-#### Variant B: Tarix Aralığı üzrə Axtarış
+`procId` göndərdikdə, qovluq məlumdursa, portal onu prosesdən götürür.
 
-| Parametr | Təsvir | Tələb olunur |
-|----------|--------|--------------|
-| `username` | Portal istifadəçi adı | Bəli |
-| `password` | Portal parolu | Bəli |
-| `phone` | ASAN telefon nömrəsi (format: 994XXXXXXXXX) **[Yalnız partnerlər üçün]** | Partnerlər: Bəli<br>Korporativ: Xeyr |
-| `date_from` | Başlanğıc tarixi (dd.mm.yyyy) | Bəli |
-| `date_to` | Bitmə tarixi (dd.mm.yyyy) | Bəli |
-| `dir` | Qovluq növü: `0` = Daxil olan, `1` = Göndərilmiş | Xeyr (standart: 0) |
-| `from` | Səhifə nömrəsi (1-dən başlayır) | Xeyr (standart: 1) |
-
-**Səhifələmə:** Nəticələr 5000 qeyd səhifələrində qaytarılır.
+**Səhifələmə:** Hər səhifədə ən çox 5 000 qeyd olur. `data.total` sayda qeyd oxuyana qədər səhifələri artırın.
 
 ### Sorğu Nümunəsi (Proses ID üzrə)
 
-**Korporativ Müştəri:**
 ```json
 {
-  "username": "istifadəçi_adım",
+  "username": "istifadəçim",
   "password": "parolum",
-  "procId": 123,
-  "dir": 1
-}
-```
-
-**Partner:**
-```json
-{
-  "username": "partner_adı",
-  "password": "partner_parolu",
   "phone": "994501234567",
   "procId": 123,
-  "dir": 1
+  "page": 1
 }
 ```
 
 ### Sorğu Nümunəsi (Tarix Aralığı üzrə)
 
-**Korporativ Müştəri:**
 ```json
 {
-  "username": "istifadəçi_adım",
+  "username": "istifadəçim",
   "password": "parolum",
-  "date_from": "01.08.2025",
-  "date_to": "07.08.2025",
-  "dir": 1,
-  "from": 1
-}
-```
-
-**Partner:**
-```json
-{
-  "username": "partner_adı",
-  "password": "partner_parolu",
   "phone": "994501234567",
   "date_from": "01.08.2025",
   "date_to": "07.08.2025",
   "dir": 1,
-  "from": 1
+  "page": 1
 }
 ```
 
@@ -209,14 +179,14 @@ GET https://<company>.vatportal.az/api/etx/read_invoices
         "id": 12345,
         "main_subject": "Müqavilə A001",
         "add_subject": "Əlavə məlumat",
-        "serial": "AA",
-        "number": "24080000001",
-        "qaime": "AA24080000001",
+        "serial": "MT2508",
+        "number": "10000001",
+        "qaime": "MT2508 10000001",
         "cmp_from": "Şirkət MMC",
         "cmp_to": "Alıcı Şirkət",
         "tin_from": "1111111111",
         "tin_to": "0000000000",
-        "datetime": "07.08.2025 14:30",
+        "datetime": "2025-08-07 14:30:00",
         "ini_amount": 1000.00,
         "ini_amount1": 1000.00,
         "ini_amount2": 1000.00,
@@ -229,7 +199,7 @@ GET https://<company>.vatportal.az/api/etx/read_invoices
         "transp_amount": 0,
         "net_amount": 1180.00,
         "status": "approved",
-        "type": "defaultInvoice",
+        "type": "default",
         "lines": [
           {
             "id": 1,
@@ -260,6 +230,15 @@ GET https://<company>.vatportal.az/api/etx/read_invoices
 }
 ```
 
+| Sahə | Qeyd |
+|------|------|
+| `id` | Qaimənin portaldakı ID-si. Bu, ERP ID-niz deyil |
+| `serial`, `number` | Əvvəldəki sıfırlar itməsin deyə hər ikisini mətn kimi saxlayın |
+| `status` | `pending approval` (təsdiq gözləyir), `approved` (təsdiqlənib), `rejected` (rədd edilib) və ya mətn şəklində status kodu |
+| `type` | Məsələn, `default`. Uyğun filtr kodu `defaultInvoice`-dur |
+
+Yalnız ERP ID və qaime nömrəsi lazımdırsa, [`POST /inv/read_invoices`](./import-upload-invoices.md#qaimələri-qaime-nömrələri-ilə-oxumaq) istifadə edin.
+
 ---
 
 ## Filtrasiya Seçimləri (v8.0)
@@ -281,6 +260,10 @@ GET https://<company>.vatportal.az/api/etx/read_invoices
 | `deleted` | Silinmiş |
 | `deletedBySystem` | Sistem tərəfindən silinmiş |
 | `deactivated` | Deaktiv edilmiş |
+| `cancelationRefused` | Ləğv sorğusu rədd edilmiş |
+| `correctionRefused` | Düzəliş sorğusu rədd edilmiş |
+
+`deleted`, `deletedBySystem` və `deactivated` filtrləri bütün quraşdırmalarda işləmir.
 
 **Nümunə:** Yalnız təsdiqlənmiş və gözləyən qaimələri yükləyin:
 ```json
@@ -517,7 +500,7 @@ curl -X POST https://mycompany.vatportal.az/api/etx/import \
 # Cavab: {"err_code": 0, "data": {"id": 123}}
 
 # Addım 2: Proses statusunu yoxlayın
-curl -X GET https://mycompany.vatportal.az/api/job/read_proc_status \
+curl -X POST https://mycompany.vatportal.az/api/job/read_proc_status \
   -H "Content-Type: application/json" \
   -d '{
     "username": "istifadəçim",
@@ -525,27 +508,28 @@ curl -X GET https://mycompany.vatportal.az/api/job/read_proc_status \
     "procId": 123
   }'
 
-# Cavab: {"status": 2, "status_desc": "Proses Uğurla Tamamlandı"}
+# Cavab: {"status": 2, "status_desc": "Process Finalized Successfully"}
 
 # Addım 3: Yüklənmiş qaimə məlumatlarını oxuyun
-curl -X GET https://mycompany.vatportal.az/api/etx/read_invoices \
+curl -X POST https://mycompany.vatportal.az/api/etx/read_invoices \
   -H "Content-Type: application/json" \
   -d '{
     "username": "istifadəçim",
     "password": "parolum",
+    "phone": "994501234567",
     "procId": 123,
-    "dir": 1
+    "page": 1
   }'
 ```
 
-**Partner (Addım 1 və 3-ə `phone` parametri əlavə edin):**
+**Partner (hər addıma `phone` parametri əlavə edin):**
 ```bash
 # Addım 1: phone parametri daxil edin
 curl -X POST https://partnername.vatportal.az/api/etx/import \
   -d '{"username": "...", "password": "...", "phone": "994501234567", ...}'
 
 # Addım 3: phone parametri daxil edin
-curl -X GET https://partnername.vatportal.az/api/etx/read_invoices \
+curl -X POST https://partnername.vatportal.az/api/etx/read_invoices \
   -d '{"username": "...", "password": "...", "phone": "994501234567", "procId": 123, ...}'
 ```
 
@@ -553,7 +537,7 @@ curl -X GET https://partnername.vatportal.az/api/etx/read_invoices \
 
 ## Vacib Qeydlər
 
-- **Telefon Parametri (Yalnız Partnerlər üçün):** Partnerlər hansı müştəri adından əməliyyat apardıqlarını müəyyən etmək üçün `phone` parametrini daxil etməlidirlər. Korporativ müştərilər bu parametrə ehtiyac duymur.
+- **Telefon Parametri:** Partnerlər və mühasiblər şirkəti seçmək üçün `phone` parametrini hər sorğuya daxil edirlər. `/etx/read_invoices` üçün o, bütün hesablarda məcburidir.
 - **ASAN Konfiqurasiyası:** ASAN telefon nömrələri istifadədən əvvəl portalda konfiqurasiya edilməlidir
 - **Autentifikasiya:** Yükləmə prosesi SMS/ASAN giriş vasitəsilə PIN1 təsdiqi tələb edəcək
 - **Səhifələmə:** Böyük nəticə dəstləri 5000 qeyd səhifələrində qaytarılır
@@ -570,7 +554,13 @@ E-taxes-dan yükləmə zamanı ümumi xətalar:
 |-----------|--------|------|
 | 4 | Boş istifadəçi adı və ya parol | İcazə məlumatları təmin edin |
 | 5 | Yanlış istifadəçi adı və ya parol | İcazə məlumatlarını yoxlayın |
-| 15 | ASAN nömrəsi təyin edilməyib | Portalda ASAN telefonu konfiqurasiya edin |
+| 8 | `phone` ilə seçilən şirkətə giriş hüququ yoxdur | Şirkətin hesabınızda qeydiyyatdan keçdiyini yoxlayın |
+| 9, 10 | `date_from` / `date_to` yanlışdır (yükləməni başlatma) | `dd.mm.yyyy` formatından istifadə edin |
+| 10, 11, 12 | Proses tapılmadı / başqa şirkətə aiddir / tapşırıq tapılmadı (oxuma) | `procId` və `phone` dəyərlərini yoxlayın |
+| 15 | Yararlı ASAN nömrəsi yoxdur | Portaldakı və `phone` sahəsindəki nömrəni yoxlayın |
+| 20 | Telefon Məşğuldur | İşləyən prosesin bitməsini gözləyin |
+| 21, 22 | Proses yaradılmadı / giriş məlumatları hazırlana bilmədi | Mövcud prosesləri yoxlayın, sonra yenidən cəhd edin |
+| 100 | Partner hesabının balansı kifayət etmir | Hesab menecerinizlə əlaqə saxlayın |
 
 ---
 

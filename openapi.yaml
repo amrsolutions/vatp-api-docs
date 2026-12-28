@@ -21,15 +21,19 @@ info:
     ## Authentication
     Two methods supported:
     1. **Username/Password**: Include in request body
-    2. **API Token**: Use `x-vatpapikey` header (recommended)
+    2. **Access token**: Use the `x-vatpapikey` header (recommended). Get the token with the secret API key you set in
+       the portal (see the Authentication guide). Don't send the secret key itself.
 
     ## Partner vs Enterprise
-    - **Enterprise**: Single company integration (no `phone` parameter needed)
-    - **Partner**: Multi-customer integration (`phone` parameter required in all requests)
+    - **Enterprise**: Single company integration (`phone` is needed only for `/etx/read_invoices`)
+    - **Partner**: Multi-customer integration (`phone` is required in every invoice, qaime and process request)
+
+    ## HTTP methods
+    Every endpoint uses `POST`, except `GET /auth/reset_start.php`.
 
     See the Partner Integration Guide in the documentation for details.
 
-  version: 1.0.0
+  version: 9.1.0
   contact:
     name: VatPortal Support
     url: https://vatportal.az
@@ -77,18 +81,18 @@ paths:
         5. Signing - Electronic signature (PIN2 required)
         6. Complete - Qaime number assigned
 
-        **Success:** Only process status `2` means success. `invoice_signed: true` means the
-        signature was confirmed on the ASAN phone (PIN2), not that the qaime was confirmed in e-taxes.
+        **Signatures:** After process status `2` or `3`, check each invoice's signature with
+        `/job/read_proc_data`. `stats.invoice_signed` covers the whole process, not a single invoice.
 
         **One process per ASAN İmza number:** While a process runs on a number, a new request for the
-        same number is rejected with error `20` (Phone Busy). Send several invoices in one request;
-        invoices that arrive while a process runs go into the next request.
+        same number is rejected with error `20` (Phone Busy) and is not queued. Send several invoices in
+        one request; invoices that arrive while a process runs go into the next request.
 
-        **Resending:** To settle a process that ended in status `3`, send the same request again
-        (same ERP invoice IDs) until the process ends in status `2`. The portal finds the draft qaime
-        from the earlier send, signs it if it is not signed yet, and reports success if it is, so no
-        second qaime is created. A request can mix resent invoices with new ones. Error `17` (duplicate)
-        is returned only for an invoice already in the portal with its signed qaime attached.
+        **Resending:** Wait until the process ends, check each signature, and send only the unsigned
+        invoices again with the same ERP invoice IDs. The portal continues with the draft qaime from the
+        earlier send, so no second qaime is created. A request can mix resent invoices with new ones.
+        Error `17` means that the invoices, or at least one of them, are already in the portal. It is not
+        proof of a signature: on some installations one existing ID rejects the whole request.
 
         **Recommended Polling:** Use progressive intervals (2s → 5s → 10s) for 3-5 minute operations.
 
@@ -112,8 +116,8 @@ paths:
                 phone:
                   type: string
                   description: |
-                    **[Partners only]** ASAN phone number in format 994XXXXXXXXX.
-                    Identifies which customer you're operating on behalf of.
+                    **[Partners and accountants]** ASAN phone number in format 994XXXXXXXXX.
+                    Selects the company you're operating on behalf of. Required with a token too.
                   example: "994501234567"
                   pattern: '^994[0-9]{9}$'
                 upload:
@@ -122,8 +126,13 @@ paths:
                   default: false
                 use_old_sys:
                   type: boolean
-                  description: Use old (green) e-taxes system
+                  description: Use old (green) e-taxes system. Keep it false
                   default: false
+                upl_wo_pck:
+                  type: integer
+                  description: "1 = upload without packets, where the system supports it"
+                  enum: [0, 1]
+                  default: 0
                 invoices:
                   type: array
                   description: Array of invoice objects to import/upload
@@ -209,7 +218,7 @@ paths:
                   - Invoice type: "avans"
                   - Multi-item advance payment
                   - 18% VAT on advance amount
-                  - This qaime can be referenced later by main invoice using main_qaime field
+                  - This qaime can be referenced later by the final invoice (main_serial and main_number)
                 value:
                   username: myusername
                   password: mypassword
@@ -256,8 +265,9 @@ paths:
                 description: |
                   Final invoice that references a previous advance payment.
                   Demonstrates:
-                  - main_qaime field referencing advance invoice
-                  - When main_qaime is provided and valid, most other fields can be empty
+                  - main_serial and main_number referring to the advance qaime
+                  - Some installations use main_qaime ("MA2501 10000002") instead
+                  - All fields of the sale are sent
                   - Portal automatically retrieves data from the advance invoice
                   - Customer pays remaining amount (total - advance already paid)
                 value:
@@ -267,10 +277,32 @@ paths:
                   use_old_sys: false
                   invoices:
                     - id: "2025012015600001"
-                      main_qaime: "AA24070000000"
-                      main_info: "Malların çatdırılması (avansa əsasən)"
+                      type: "default"
+                      main_serial: "MA2501"
+                      main_number: "10000002"
+                      main_info: "Sifariş 124"
                       seller: "1111111111"
                       buyer: "2222222222"
+                      sum_subtotal1: 20
+                      sum_aksiz: 0
+                      sum_subtotal2: 20
+                      sum_apply_vat_amount: 20
+                      sum_vat_amount: 3.6
+                      sum_total: 23.6
+                      items:
+                        - id: "4802562000"
+                          name: "A4 kağızı"
+                          unit: "bağlama"
+                          unit_price: 10
+                          quantity: 2
+                          barcode: "4802562000000"
+                          subtotal1: 20
+                          aksiz: 0
+                          aksizgrade: 0
+                          subtotal2: 20
+                          apply_vat_amount: 20
+                          vat_amount: 3.6
+                          total: 23.6
 
               simplifiedTaxationDetailed:
                 summary: "Simplified taxation - Multi-item service invoice"
@@ -762,6 +794,7 @@ paths:
                     data:
                       invoices:
                         - [37, 43]
+                  description: "One pair per invoice: [invoice code, item code]. 0 = no error"
                 emptyInvoices:
                   value:
                     res: 0
@@ -786,7 +819,8 @@ paths:
         - Invoices
       summary: Read invoice data
       description: |
-        Retrieve invoice details by ERP IDs. Returns invoice data including qaime numbers.
+        Find invoices in the portal by ERP IDs or by the date they were created there. Returns the qaime numbers.
+        Send `ids`, or both dates. Reads the portal's data, not the e-taxes folders.
       operationId: readInvoices
       requestBody:
         required: true
@@ -803,7 +837,7 @@ paths:
                   description: Portal password (not required if using x-vatpapikey header)
                 phone:
                   type: string
-                  description: "**[Partners only]** ASAN phone number (format: 994XXXXXXXXX)"
+                  description: "**[Partners and accountants]** ASAN phone number that selects the company (format: 994XXXXXXXXX)"
                   pattern: '^994[0-9]{9}$'
                 ids:
                   type: array
@@ -811,8 +845,23 @@ paths:
                   items:
                     type: string
                   example: ["INV-2025-001", "INV-2025-002"]
-              required:
-                - ids
+                date_from:
+                  type: string
+                  description: Created in the portal from (dd.mm.yyyy). Required without ids
+                  example: "01.12.2026"
+                date_to:
+                  type: string
+                  description: Created in the portal to (dd.mm.yyyy). Required without ids
+                  example: "28.12.2026"
+                page:
+                  type: integer
+                  description: Page number (starts at 1), up to 5000 records per page
+                  default: 1
+            example:
+              username: myusername
+              password: mypassword
+              ids: ["INV-2025-001"]
+              page: 1
       responses:
         '200':
           description: Success
@@ -843,10 +892,73 @@ paths:
                               example: INV-2025-001
                             qaime:
                               type: string
-                              example: AA25010000123
+                              example: "MT2501 10000123"
+                            status:
+                              type: string
+                              description: The portal's own status. Does not show a signature or the buyer's approval
+                              enum: [new, in_progress, submitted]
+                              example: submitted
                       total:
                         type: integer
                         example: 1
+
+  /inv/delete:
+    post:
+      tags:
+        - Invoices
+      summary: Delete unsubmitted invoices from the portal
+      description: |
+        Delete invoices from the portal by ERP ID, not from e-taxes. Only new invoices that were not submitted can be
+        deleted. The result comes at once, without a process ID.
+
+        **Errors:** `15` = too many IDs, `16` = wrong company, `17` = some IDs don't match unsubmitted invoices,
+        `18` = a linked qaime is no longer portal-only.
+      operationId: deleteInvoices
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                username:
+                  type: string
+                  description: Portal username (not required if using x-vatpapikey header)
+                password:
+                  type: string
+                  description: Portal password (not required if using x-vatpapikey header)
+                phone:
+                  type: string
+                  description: "**[Partners and accountants]** ASAN phone number that selects the company (format: 994XXXXXXXXX)"
+                  pattern: '^994[0-9]{9}$'
+                ids:
+                  type: array
+                  description: ERP invoice IDs, all different
+                  minItems: 1
+                  maxItems: 500
+                  uniqueItems: true
+                  items:
+                    type: string
+                  example: ["ERP-000126"]
+              required:
+                - ids
+      responses:
+        '200':
+          description: Result
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  res:
+                    type: integer
+                    example: 1
+                  err_code:
+                    type: integer
+                    example: 0
+                  err_msg:
+                    type: string
+                    example: ""
 
   /etx/import:
     post:
@@ -859,6 +971,8 @@ paths:
         **Two-step process:**
         1. Call this endpoint to start download (returns process ID)
         2. Use `/etx/read_invoices` to retrieve the downloaded data
+
+        The date range can be up to one year and must not include future dates. The feature must be enabled for your portal.
 
         **Average process time:** 3-5 minutes
         **Recommended polling:** Progressive intervals (2s → 5s → 10s)
@@ -880,7 +994,7 @@ paths:
                   description: Portal password (not required if using x-vatpapikey header)
                 phone:
                   type: string
-                  description: "**[Partners only]** ASAN phone number (format: 994XXXXXXXXX)"
+                  description: "**[Partners and accountants]** ASAN phone number that selects the company (format: 994XXXXXXXXX)"
                   pattern: '^994[0-9]{9}$'
                 date_from:
                   type: string
@@ -951,7 +1065,7 @@ paths:
                 $ref: '#/components/schemas/ProcessResponse'
 
   /etx/read_invoices:
-    get:
+    post:
       tags:
         - E-taxes
       summary: Read downloaded invoice data from e-taxes
@@ -961,14 +1075,9 @@ paths:
         Can search by:
         - Process ID (from /etx/import response)
         - Date range with pagination (5000 records per page)
+
+        `phone` is required for every account.
       operationId: readEtaxesInvoices
-      parameters:
-        - name: Content-Type
-          in: header
-          required: true
-          schema:
-            type: string
-            default: application/json
       requestBody:
         required: true
         content:
@@ -984,7 +1093,7 @@ paths:
                   description: Portal password (not required if using x-vatpapikey header)
                 phone:
                   type: string
-                  description: "**[Partners only]** ASAN phone number (format: 994XXXXXXXXX)"
+                  description: "**[Partners and accountants]** ASAN phone number that selects the company (format: 994XXXXXXXXX)"
                   pattern: '^994[0-9]{9}$'
                 procId:
                   type: integer
@@ -1003,27 +1112,31 @@ paths:
                   description: "Folder type: 0 = Incoming, 1 = Sent"
                   enum: [0, 1]
                   default: 0
-                from:
+                page:
                   type: integer
                   description: Page number (starts at 1)
                   default: 1
+              required:
+                - phone
             examples:
               byProcessId:
                 summary: Search by process ID
                 value:
                   username: myusername
                   password: mypassword
+                  phone: "994501234567"
                   procId: 123
-                  dir: 1
+                  page: 1
               byDateRange:
                 summary: Search by date range
                 value:
                   username: myusername
                   password: mypassword
+                  phone: "994501234567"
                   date_from: "01.01.2025"
                   date_to: "31.01.2025"
                   dir: 0
-                  from: 1
+                  page: 1
       responses:
         '200':
           description: Success
@@ -1049,7 +1162,7 @@ paths:
                         type: integer
 
   /etx/delete:
-    delete:
+    post:
       tags:
         - E-taxes
       summary: Delete invoices from e-taxes and portal
@@ -1088,7 +1201,7 @@ paths:
                   description: Portal password (not required if using x-vatpapikey header)
                 phone:
                   type: string
-                  description: "**[Partners only]** ASAN phone number (format: 994XXXXXXXXX)"
+                  description: "**[Partners and accountants]** ASAN phone number that selects the company (format: 994XXXXXXXXX)"
                   pattern: '^994[0-9]{9}$'
                 serialNumbers:
                   type: array
@@ -1098,10 +1211,10 @@ paths:
                   items:
                     type: string
                   example: ["AA2401 10000001", "AA2401 10000002"]
-                is_signed:
+                Is_signed:
                   type: boolean
                   description: |
-                    Whether invoices are signed (in sent folder) or drafts.
+                    Whether invoices are signed (in sent folder) or drafts. The capital I matters.
                     - false (default): Invoices in draft folder
                     - true: Invoices in sent folder (signed, awaiting approval)
                   default: false
@@ -1116,7 +1229,7 @@ paths:
                   serialNumbers:
                     - "AA2401 10000001"
                     - "AA2401 10000002"
-                  is_signed: false
+                  Is_signed: false
               deleteSigned:
                 summary: Delete signed invoices (awaiting approval)
                 value:
@@ -1124,7 +1237,7 @@ paths:
                   password: mypassword
                   serialNumbers:
                     - "MT2412 25000100"
-                  is_signed: true
+                  Is_signed: true
       responses:
         '200':
           description: Success - Returns process ID
@@ -1140,13 +1253,20 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
               examples:
                 qaimeNotFound:
+                  summary: The search failed or the qaime was not found
+                  value:
+                    res: 0
+                    err_code: 17
+                    err_msg: ""
+                listDoesNotMatch:
+                  summary: The number of deletable qaimes doesn't match the list
                   value:
                     res: 0
                     err_code: 19
-                    err_msg: "Qaime not found or not in specified folder"
+                    err_msg: ""
 
   /job/read_proc_status:
-    get:
+    post:
       tags:
         - Process Monitoring
       summary: Check process status
@@ -1154,11 +1274,13 @@ paths:
         Monitor the status of asynchronous operations (import, upload, download, delete).
 
         **Status Codes:**
-        - `2` = Process completed successfully (the only success state)
-        - `3` = Process completed with errors. For an upload, send the same request again until it ends in `2`
+        - `0` = Waiting
+        - `1` = Running
+        - `2` = Process completed successfully
+        - `3` = Process completed with errors
 
-        `stats.invoice_signed: true` means the signature was confirmed on the ASAN phone, not that the
-        qaime was confirmed in e-taxes. Wait for status `2`.
+        For an upload, check each invoice's signature with `/job/read_proc_data` after status `2` or `3`.
+        `stats.invoice_signed` covers the whole process, not a single invoice.
 
         **Recommended Polling Strategy:**
         For 3-5 minute operations, use progressive intervals:
@@ -1168,13 +1290,6 @@ paths:
 
         See the Polling Best Practices guide in the documentation for detailed implementation examples.
       operationId: readProcessStatus
-      parameters:
-        - name: Content-Type
-          in: header
-          required: true
-          schema:
-            type: string
-            default: application/json
       requestBody:
         required: true
         content:
@@ -1190,7 +1305,7 @@ paths:
                   description: Portal password (not required if using x-vatpapikey header)
                 phone:
                   type: string
-                  description: "**[Partners only]** ASAN phone number (format: 994XXXXXXXXX)"
+                  description: "**[Partners and accountants]** ASAN phone number that selects the company (format: 994XXXXXXXXX)"
                   pattern: '^994[0-9]{9}$'
                 procId:
                   type: integer
@@ -1217,7 +1332,8 @@ paths:
                     properties:
                       status:
                         type: integer
-                        description: "2 = Success, 3 = Error"
+                        description: "0 = Waiting, 1 = Running, 2 = Success, 3 = Error"
+                        enum: [0, 1, 2, 3]
                         example: 2
                       status_desc:
                         type: string
@@ -1232,20 +1348,15 @@ paths:
                           login_done: true
 
   /job/read_proc_data:
-    get:
+    post:
       tags:
         - Process Monitoring
       summary: Get detailed process data
       description: |
-        Retrieve detailed information about a process, including logs and error messages.
+        Read the task records of a process. A qaime is signed when `etax_invoices` has a record with its number in
+        `bol` and the task `SIGN` or `SIGN_CONFIRM`. Check every process you started for the invoice: a later
+        process may not repeat what an earlier one did.
       operationId: readProcessData
-      parameters:
-        - name: Content-Type
-          in: header
-          required: true
-          schema:
-            type: string
-            default: application/json
       requestBody:
         required: true
         content:
@@ -1261,7 +1372,7 @@ paths:
                   description: Portal password (not required if using x-vatpapikey header)
                 phone:
                   type: string
-                  description: "**[Partners only]** ASAN phone number (format: 994XXXXXXXXX)"
+                  description: "**[Partners and accountants]** ASAN phone number that selects the company (format: 994XXXXXXXXX)"
                   pattern: '^994[0-9]{9}$'
                 procId:
                   type: integer
@@ -1283,7 +1394,61 @@ paths:
                     type: integer
                   data:
                     type: object
-                    additionalProperties: true
+                    properties:
+                      invoices:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            iid:
+                              type: string
+                              description: Invoice ID in the portal
+                              example: "3101"
+                            task:
+                              type: string
+                              description: IMPORT or IMPORT_CONFIRM
+                              example: IMPORT
+                            output:
+                              type: string
+                              example: "{}"
+                            main_info:
+                              type: string
+                              example: "Order 123"
+                            add_info:
+                              type: string
+                              example: ""
+                      etax_invoices:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            etiid:
+                              type: string
+                              description: Qaime ID in the portal
+                              example: "4201"
+                            task:
+                              type: string
+                              description: UPLOAD, CREATE_EPORTAL, CRT_EPORTAL_CONFIRM, SIGN or SIGN_CONFIRM
+                              example: SIGN
+                            output:
+                              type: string
+                              example: "{\"etax_number\":\"MT2612 10000001\"}"
+                            bol:
+                              type: string
+                              description: Qaime number
+                              example: "MT2612 10000001"
+                            main_info:
+                              type: string
+                              example: "Order 123"
+                            add_info:
+                              type: string
+                              example: ""
+                      packets:
+                        type: array
+                        description: Only for uploads with packets
+                        items:
+                          type: object
+                          additionalProperties: true
 
 components:
   securitySchemes:
@@ -1292,7 +1457,8 @@ components:
       in: header
       name: x-vatpapikey
       description: |
-        API token for authentication. Generate in VatPortal: Profile → Access to API
+        Access token. Set a secret API key in VatPortal (user menu → Access to API), then get the token with
+        `/auth/reset_start.php` and `/auth/reset_confirm.php`. Don't send the secret key itself.
     UsernamePassword:
       type: http
       scheme: basic
@@ -1314,12 +1480,12 @@ components:
       properties:
         id:
           type: string
-          description: Invoice ID from your ERP (min 7 chars). Keep the same ID when you resend an invoice
+          description: Invoice ID from your ERP, unique in your company (at least 7 ASCII characters, no comma). Keep the same ID when you resend an invoice
           minLength: 7
           example: "INV-2025-001"
         type:
           type: string
-          description: Invoice type
+          description: Invoice type. goodsTransfer works only where your installation supports it
           enum: [default, avans, goodsTransfer]
           default: default
         with_agent:
@@ -1340,10 +1506,18 @@ components:
           description: "Warehouse lookup: 1 = by code, 2 = by name"
           enum: [1, 2]
           default: 1
+        main_serial:
+          type: string
+          description: Serie of the advance qaime this invoice refers to
+          example: "MA2501"
+        main_number:
+          type: string
+          description: Number of the advance qaime this invoice refers to
+          example: "10000002"
         main_qaime:
           type: string
-          description: Base invoice for "avans" type
-          example: "AA24070000000"
+          description: Used instead of main_serial and main_number on some installations
+          example: "MA2501 10000002"
         main_info:
           type: string
           description: Main description
@@ -1434,7 +1608,7 @@ components:
         id:
           type: string
           description: Product code (10 digits)
-          pattern: '^[0-9A-Z-]{10}$'
+          pattern: '^[0-9]{10}$'
           example: "0000000001"
         name:
           type: string
@@ -1456,7 +1630,8 @@ components:
           example: 1
         barcode:
           type: string
-          description: Barcode (can be product code + "000")
+          description: Barcode, digits only (can be product code + "000")
+          pattern: '^[0-9]+$'
           example: "0000000001000"
         subtotal1:
           type: number
@@ -1471,7 +1646,12 @@ components:
         aksizgrade:
           type: number
           format: decimal
-          description: Excise rate
+          description: Excise rate. Send aksiz and aksizgrade together, even when they are 0
+          default: 0
+        exonerate_vat:
+          type: integer
+          description: "Used when the portal recalculates the amounts: 11 = not subject to VAT, 12 = exempt, 13 = 0% VAT"
+          enum: [0, 11, 12, 13]
           default: 0
         subtotal2:
           type: number
@@ -1528,13 +1708,13 @@ components:
           example: "Additional info"
         serial:
           type: string
-          example: "AA"
+          example: "MT2508"
         number:
           type: string
-          example: "24080000001"
+          example: "10000001"
         qaime:
           type: string
-          example: "AA24080000001"
+          example: "MT2508 10000001"
         cmp_from:
           type: string
           example: "Company LLC"
@@ -1549,7 +1729,7 @@ components:
           example: "0000000000"
         datetime:
           type: string
-          example: "07.08.2025 14:30"
+          example: "2025-08-07 14:30:00"
         ini_amount:
           type: number
           example: 1000.00
@@ -1588,7 +1768,7 @@ components:
           example: "approved"
         type:
           type: string
-          example: "defaultInvoice"
+          example: "default"
         lines:
           type: array
           items:

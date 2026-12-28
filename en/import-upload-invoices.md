@@ -21,9 +21,11 @@ POST /api/inv/import_upload_invoices.php
 |-----------|------|----------|---------|-------------|
 | `username` | string | Yes* | - | Username (if not using token) |
 | `password` | string | Yes* | - | Password (if not using token) |
-| `upload` | boolean | No | `false` | Whether to upload to e-taxes |
-| `use_old_sys` | boolean | No | `false` | Use old (green) e-taxes system |
-| `invoices` | array | Yes | - | Array of invoice objects |
+| `phone` | string | Partners and accountants | - | ASAN İmza number that selects the company (994XXXXXXXXX). Required with a token too |
+| `upload` | boolean | No | `false` | `true`: upload to e-taxes and sign. `false`: only import to the portal |
+| `use_old_sys` | boolean | No | `false` | Use old (green) e-taxes system. Keep it `false` |
+| `upl_wo_pck` | integer | No | `0` | `1`: upload without packets, where the system supports it |
+| `invoices` | array | Yes | - | Array of invoice objects. Each `id` may appear only once |
 
 *Required only when not using token authentication
 
@@ -31,14 +33,15 @@ POST /api/inv/import_upload_invoices.php
 
 | Field | Type | Required | Default | Description |
 |-------|------|----------|---------|-------------|
-| `id` | string | Yes | auto | Invoice ID from your ERP (min 7 chars). Keep the same ID when you [resend](#resending-a-request) an invoice |
-| `type` | string | No | `"default"` | Invoice type: `default`, `avans`, `goodsTransfer` |
-| `with_agent` | boolean | No | `false` | Whether items managed by agent |
-| `transp_reg_number` | string | No | - | Transport registration number |
+| `id` | string | Yes | - | Invoice ID from your ERP, unique in your company. At least 7 ASCII characters, no comma, no spaces at the ends. Keep the same ID when you [resend](#resending-a-request) an invoice |
+| `type` | string | No | `"default"` | Invoice type: `default` or `avans`. `goodsTransfer` works only where your installation supports it |
+| `with_agent` | boolean | No | `false` | Whether items managed by agent. Not saved on every installation |
+| `transp_reg_number` | string | No | - | Transport registration number. Not saved on every installation |
 | `from_wh` | string | No | - | Source warehouse (for goods transfer) |
 | `to_wh` | string | No | - | Destination warehouse (for goods transfer) |
 | `wh_field` | integer | No | `1` | Warehouse lookup: `1` = by code, `2` = by name |
-| `main_qaime` | string | No | - | Base invoice for "avans" type (e.g., "AA24070000000") |
+| `main_serial`, `main_number` | string | When you refer to an advance | - | Serie and number of the advance qaime (e.g., "MA2501" and "10000002") |
+| `main_qaime` | string | When you refer to an advance | - | Used instead of `main_serial` and `main_number` on some installations (see [Example 4](#example-4-invoice-based-on-avans)) |
 | `main_info` | string | Yes | - | Main description |
 | `add_info` | string | No | - | Additional notes |
 | `seller` | string | Yes | - | Seller VOEN (10 digits) |
@@ -64,11 +67,12 @@ POST /api/inv/import_upload_invoices.php
 | `unit` | string | Yes | - | Unit of measurement (e.g., "pcs", "kg") |
 | `unit_price` | decimal | Yes | - | Price per unit |
 | `quantity` | decimal | Yes | - | Quantity |
-| `barcode` | string | Yes | - | Barcode (can be product code + "000") |
+| `barcode` | string | Yes | - | Barcode, digits only (can be product code + "000"). Don't leave it empty |
 | `subtotal1` | decimal | Yes | - | Total price |
-| `aksiz` | decimal | No | `0` | Excise amount |
-| `aksizgrade` | decimal | No | `0` | Excise rate |
+| `aksiz` | decimal | No* | `0` | Excise amount |
+| `aksizgrade` | decimal | No* | `0` | Excise rate |
 | `subtotal2` | decimal | Yes | - | Total after excise |
+| `exonerate_vat` | integer | No | `0` | Used when the portal recalculates the amounts: `11` = not subject to VAT, `12` = exempt, `13` = 0% VAT |
 | `apply_vat_amount` | decimal | No | `0` | Amount subject to VAT |
 | `skip_vat_amount` | decimal | No | `0` | Amount not subject to VAT |
 | `vat_zero` | decimal | No | `0` | Amount with 0% VAT |
@@ -76,6 +80,10 @@ POST /api/inv/import_upload_invoices.php
 | `vat_amount` | decimal | No | `0` | VAT to pay |
 | `transport_tax` | decimal | No | `0` | Road tax |
 | `total` | decimal | Yes | - | Item total |
+
+*Send both `aksiz` and `aksizgrade`, even when they are `0`, if you want the portal to take your item amounts as they are. Otherwise it may recalculate them.
+
+The `sum_` fields must match the sums of the items: `subtotal2 = subtotal1 + aksiz` and `total = subtotal2 + vat_amount + transport_tax`. Calculate VAT only on `apply_vat_amount`.
 
 ## Response
 
@@ -94,7 +102,9 @@ POST /api/inv/import_upload_invoices.php
 |-------|------|-------------|
 | `err_code` | integer | Error code (`0` = success) |
 | `err_msg` | string | Error message (usually empty) |
-| `data.id` | integer | Process ID for tracking |
+| `data.id` | integer | Process ID for tracking. Keep it: you need it to check the signatures |
+
+This response only means that the request was accepted. It does not show that a qaime reached e-taxes or was signed.
 
 ## Examples
 
@@ -265,7 +275,7 @@ Advance payment invoice that can be referenced later:
 
 ### Example 4: Invoice Based on Avans
 
-Final invoice that references a previous advance payment:
+Final invoice that refers to an advance qaime. The advance and the sale are separate documents, so give the sale its own ERP ID and send all of its fields:
 
 ```json
 {
@@ -275,15 +285,38 @@ Final invoice that references a previous advance payment:
   "use_old_sys": false,
   "invoices": [{
     "id": "2025012015600001",
-    "main_qaime": "AA24070000000",
-    "main_info": "Malların çatdırılması (avansa əsasən)",
+    "type": "default",
+    "main_serial": "MA2501",
+    "main_number": "10000002",
+    "main_info": "Order 124",
     "seller": "1111111111",
-    "buyer": "2222222222"
+    "buyer": "2222222222",
+    "sum_subtotal1": 20,
+    "sum_aksiz": 0,
+    "sum_subtotal2": 20,
+    "sum_apply_vat_amount": 20,
+    "sum_vat_amount": 3.6,
+    "sum_total": 23.6,
+    "items": [{
+      "id": "4802562000",
+      "name": "A4 paper",
+      "unit": "pack",
+      "unit_price": 10,
+      "quantity": 2,
+      "barcode": "4802562000000",
+      "subtotal1": 20,
+      "aksiz": 0,
+      "aksizgrade": 0,
+      "subtotal2": 20,
+      "apply_vat_amount": 20,
+      "vat_amount": 3.6,
+      "total": 23.6
+    }]
   }]
 }
 ```
 
-**Note:** When `main_qaime` is provided and valid, most other fields can be empty - the portal automatically retrieves data from the advance invoice.
+**Note:** Some installations take the reference in one field instead: `"main_qaime": "MA2501 10000002"`. If you don't know which one yours uses, ask support@amr.az.
 
 ### Example 5: Simplified Taxation - Multi-item Services
 
@@ -432,7 +465,7 @@ Internal transfer of goods between company's own warehouses:
 }
 ```
 
-**Note:** For goods transfer, `seller` and `buyer` are the same VOEN (internal transfer). `wh_field: 1` means lookup by warehouse code.
+**Note:** Goods transfer works only where your installation supports it. `seller` and `buyer` are the same VOEN (internal transfer). `wh_field: 1` means lookup by warehouse code.
 
 ### Example 7: Partner Integration - Multi-item Invoice
 
@@ -523,7 +556,7 @@ Partner managing invoices for their customers (requires `phone` parameter):
 }
 ```
 
-**Note:** Partners must include the `phone` parameter (format: 994XXXXXXXXX) for authentication.
+**Note:** Partners must include the `phone` parameter (format: 994XXXXXXXXX). It selects the company you work for.
 
 ### Example 8: Invoice with Excise Tax
 
@@ -647,7 +680,7 @@ curl -X POST https://company.vatportal.az/api/inv/import_upload_invoices.php \
   }'
 ```
 
-**Note:** Token obtained from Portal → Profile → Access to API. No username/password in request body when using token.
+**Note:** See [how to get a token](./authentication.md#getting-your-api-token). No username/password in the request body when you use a token.
 
 ### Example 10: Batch Upload - Multiple Invoices
 
@@ -797,9 +830,11 @@ If invoice data is invalid:
 }
 ```
 
-The array `[37, 43]` contains error codes for this specific invoice:
+Each invoice has a pair of codes, `[invoice code, item code]`:
 - `37` = Invoice ID not present
 - `43` = Item name is empty
+
+`0` means no error in that position.
 
 See [complete error codes →](./error-codes.md)
 
@@ -810,8 +845,9 @@ See [complete error codes →](./error-codes.md)
 | `5` | Invalid username/password | Check credentials |
 | `6` | Invoices array is empty | Add at least one invoice |
 | `14` | Invoice validation error | Check invoice data |
-| `15` | ASAN number not assigned | Configure ASAN phone in portal |
-| `17` | Invoice already in the portal with its signed qaime | Nothing to do for this invoice: it is done |
+| `8` | No access to the company selected with `phone` | Check that the company is registered under your account |
+| `15` | No usable ASAN number | Check the number in the portal and in `phone` |
+| `17` | The invoices, or at least one of them, are already in the portal | [Check each signature](./error-codes.md#error-17-already-in-the-portal) |
 | `20` | Phone Busy: a process is already running on this ASAN İmza number | Send the invoices with the next request, after the running process ends |
 
 ## Upload Flow
@@ -825,37 +861,121 @@ When `upload: true`, the process goes through these stages:
 5. **Signing** - Electronic signature (PIN2 required)
 6. **Complete** - Qaime number assigned
 
-Monitor progress using the [`GET /job/read_proc_status`](./polling-guide.md) endpoint. See [Polling Best Practices](./polling-guide.md) for recommended implementation.
+Monitor progress using the [`POST /job/read_proc_status`](./polling-guide.md) endpoint. See [Polling Best Practices](./polling-guide.md) for recommended implementation.
 
-**Only process status 2 means success.** `invoice_signed: true` in the process stats means the signature was confirmed on the ASAN phone (PIN2), not that the qaime was confirmed in e-taxes. After signing, the portal looks for the signed qaime in e-taxes; the process ends in status 2 when it finds it.
+**After status 2 or 3, [check each invoice's signature](./polling-guide.md#check-each-invoices-signature).** `invoice_signed` in the process stats covers the whole process, not a single invoice. After PIN2, the portal looks for the signed qaime in e-taxes for about 2 minutes. If it can't confirm the signature in that time, the process ends in status 3, although the qaime may already be signed.
 
 ### One Process per ASAN Number
 
-Only one process can run on an ASAN İmza number at a time. While it runs, a new upload for the same number is rejected with error `20` (Phone Busy).
+Only one process can run on an ASAN İmza number at a time. While it runs, a new upload for the same number is rejected with error `20` (Phone Busy). The request is not queued. The check also applies when `upload` is `false`.
 
 - Send several invoices in one request (see [Example 10](#example-10-batch-upload---multiple-invoices)), not one request per invoice.
 - Invoices that arrive while a process is running go into the next request, sent after the running process ends.
 
 ### Resending a Request
 
-Resending is how you settle a process that ended in status 3. Send the same request again, with the same ERP invoice IDs, until the process ends in status 2.
+Resending is how you settle invoices that a process left unsigned. Wait until the process ends, [check each invoice's signature](./polling-guide.md#check-each-invoices-signature), and send only the unsigned invoices again, complete and with the **same ERP IDs**.
 
 On a resend the portal looks in e-taxes for the draft qaime that the earlier send created:
 
-- **Already signed:** the portal reports success.
-- **Not signed yet:** the portal signs it.
+- **Already signed:** the portal records the signature. No new PIN2 is needed.
+- **Not signed yet:** the portal asks you to sign the same draft.
 
-So a resend does not create a second qaime. A request can mix resent invoices with new ones.
+So a resend with the same ID does not create a second qaime. A new ID for the same sale can. A request can mix resent invoices with new ones, but one invalid invoice can stop the whole request.
 
-An invoice that is already in the portal with its signed qaime attached is a real duplicate: for that invoice alone the portal returns error `17`, which means it is done. If e-taxes rejected the invoice data (for example an invalid VOEN in `etx_exception`), fix the data before you send it again.
+If the portal returns error `17` for an unsigned invoice, don't change its ID: contact support@amr.az. If e-taxes rejected the invoice data (for example an invalid VOEN in `etx_exception`), fix the data before you send it again.
 
 See [Polling Best Practices](./polling-guide.md#resending-a-request) for a code example.
 
+## Read Invoices with Qaime Numbers
+
+```
+POST /api/inv/read_invoices
+```
+
+Finds invoices in the portal by ERP ID or by date. Use it when a response was lost, or to match your sales with qaime numbers. It reads the portal's data, not the e-taxes folders.
+
+| Parameter | Type | Required | Description |
+|-----------|------|----------|-------------|
+| `username`, `password` | string | Without a token | Portal credentials |
+| `phone` | string | Partners and accountants | ASAN İmza number that selects the company |
+| `ids` | array | Without dates | ERP invoice IDs |
+| `date_from`, `date_to` | string | Without `ids` | Date the invoice was created in the portal (dd.mm.yyyy) |
+| `page` | integer | No (default: 1) | Page number, up to 5,000 records each |
+
+Use one way to search: `ids`, or both dates.
+
+```json
+{
+  "username": "your_username",
+  "password": "your_password",
+  "ids": ["ERP-000123"],
+  "page": 1
+}
+```
+
+**Response:**
+
+```json
+{
+  "res": 1,
+  "err_code": 0,
+  "err_msg": "",
+  "data": {
+    "invoices": [
+      {
+        "id": "ERP-000123",
+        "qaime": "MT2612 10000001",
+        "status": "submitted"
+      }
+    ],
+    "total": 1
+  }
+}
+```
+
+| Field | Description |
+|-------|-------------|
+| `id` | Your ERP invoice ID. Match the results by `id`, not by order |
+| `qaime` | Qaime number. Can be empty |
+| `status` | `new`, `in_progress` or `submitted`. This is the portal's own status. It does not show a signature or the buyer's approval |
+| `data.total` | Number of matching records on all pages |
+
+## Delete Unsubmitted Invoices
+
+```
+POST /api/inv/delete
+```
+
+Deletes invoices from the portal, not from e-taxes. Only new invoices of the current company that were not submitted can be deleted. A linked qaime must exist only in the portal.
+
+Send 1–500 different ERP IDs:
+
+```json
+{
+  "username": "your_username",
+  "password": "your_password",
+  "ids": ["ERP-000126"]
+}
+```
+
+**Response:** the result comes at once, without a process ID.
+
+```json
+{
+  "res": 1,
+  "err_code": 0,
+  "err_msg": ""
+}
+```
+
+For errors, see [Deletion Errors](./error-codes.md#deletion-errors). To delete a qaime from e-taxes, use [`/etx/delete`](./delete-etaxes-invoices.md).
+
 ## Notes
 
-- **Minimum ID Length:** Invoice ID must be at least 7 characters
+- **Invoice ID:** At least 7 ASCII characters, unique in your company, no comma
 - **VOEN Format:** Must be exactly 10 digits
-- **Barcode:** Can be product ID + "000" suffix
+- **Barcode:** Digits only. Can be product ID + "000" suffix
 - **VAT Calculation:** System validates that sums match
 - **Portal Validation:** Only format/structure is validated, not business rules
 - **E-taxes Validation:** Full validation happens when uploading (if `upload: true`)

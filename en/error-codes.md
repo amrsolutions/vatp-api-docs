@@ -4,63 +4,75 @@ Complete guide to VatPortal API error codes and how to fix them.
 
 ## General Error Codes
 
-These errors apply to all endpoints:
+Read `err_code` together with the endpoint you called: some codes mean different things for importing, downloading and reading. The deletion endpoints have [their own codes](#deletion-errors).
 
 | Code | Error | Description | Fix |
 |------|-------|-------------|-----|
-| `1` | Invalid Request Method | Request must use correct HTTP method | Use `POST` for write operations, `GET` for read operations |
-| `2` | Invalid Content-Type | Header must be `application/json` | Set `Content-Type: application/json` |
-| `3` | Missing Root Elements | Required JSON fields missing | Check request structure |
-| `4` | Empty Credentials | Username or password is empty | Provide valid credentials |
-| `5` | Invalid Credentials | Wrong username/password or token | Verify credentials in portal |
-| `6` | Empty Invoices Array | No invoices in request | Add at least one invoice |
-| `7` | Authentication Error | Internal auth system error | Contact support |
-| `10,11,12,16` | Internal Server Error | System error | Retry or contact support |
-| `14` | Invoice Validation Error | One or more invoices invalid | See detailed errors in response |
-| `15` | Missing ASAN Number | User has no ASAN phone configured | Add ASAN number in portal |
-| `17` | Duplicate Invoice | The invoice is already in the portal with its signed qaime attached | Nothing to do: this invoice is done. Don't send it again |
-| `19` | Qaime Not Found | Qaime doesn't exist or wrong folder | Verify qaime number and folder |
-| `20` | Phone Busy | A process is already running on this ASAN İmza number | Send these invoices with the next request, after the running process ends |
+| `1` | Invalid Request Method | Wrong HTTP method | Use `POST`. Only `/auth/reset_start.php` uses `GET` |
+| `2` | Invalid Content-Type | The body is not `application/json` | Set `Content-Type: application/json` |
+| `3` | Missing Root Elements | A required field is missing, or the JSON is invalid | Check request structure |
+| `4` | Empty Credentials | Username or password is empty, or `procId` is invalid | Provide valid credentials and a positive `procId` |
+| `5` | Invalid Credentials | Login failed | Check the username and password, or the access token |
+| `6` | Empty List | No invoices, a missing search criterion, or an invalid date range | Add invoices, IDs or both dates |
+| `7` | Company Not Found | The portal could not find the company | Check the subdomain and the account |
+| `8` | No Access to the Company | Your account has no access to the company selected with `phone` | Check that the company is registered under your account |
+| `9`, `10` | Invalid Date (download) | `date_from` (9) or `date_to` (10) is invalid | Use `dd.mm.yyyy` |
+| `10`, `11`, `12` | Process Not Readable (reading) | Process not found (10), belongs to another company (11), task not found (12) | Check `procId` and `phone` |
+| `10`–`13`, `16` | Could Not Start | Settings, process creation or routing error | Check whether a process started before you send again, then contact support |
+| `14` | Invoice Validation Error | An invoice failed validation. The import does not start | See [invoice-level errors](#invoice-level-errors-err_code-14) |
+| `15` | No Usable ASAN Number | No usable ASAN İmza number for this operation | Check the number in the portal and in `phone` |
+| `17` | Already in the Portal | The invoices, or at least one of them, are already in the portal. No new process starts | [Check each signature](#error-17-already-in-the-portal) |
+| `20` | Phone Busy | A process is already running on this ASAN İmza number. The request is not queued | Send the same invoices after the running process ends |
+| `21` | Process Not Recorded | Import: the new process or its records were not saved. Download: the process was not created | Check existing processes before you send again |
+| `22` | Login Not Prepared (download) | The login data could not be prepared | Contact support |
+| `100` | Not Enough Balance (partners) | The partner account's balance is not enough for the download | Contact your account manager |
 
-### Error 17: What Counts as a Duplicate
+### Error 17: Already in the Portal
 
-Sending the same ERP invoice ID again is **not** an error by itself. It is how you settle a process that ended in status 3 (see [Resending a Request](./polling-guide.md#resending-a-request)).
+Error 17 starts no new process. Depending on your installation, it means one of two things:
 
-An invoice is a duplicate only when it already exists in the portal **with its signed qaime attached**. Only then, and only for that invoice, does sending it again return error 17.
+- **every** invoice in the request already has a signed qaime, or
+- **at least one** ERP invoice ID in the request already exists in the portal, possibly without a signature. The whole request is rejected, new invoices included.
+
+So don't treat 17 as proof of a signature. [Check each invoice's signature](./polling-guide.md#check-each-invoices-signature), then send only the invoices that are missing. Not sure which case applies to you? Ask support@amr.az.
 
 ### Error 20: One Process per ASAN İmza Number
 
-Only one process can run on an ASAN İmza number at a time. While it runs, a new request for the same number is rejected with error 20. Send several invoices in one request, and put invoices that arrive while a process runs into the next request.
+Only one process can run on an ASAN İmza number at a time. While it runs, a new request for the same number is rejected with error 20, even if you only import. Send several invoices in one request, and put invoices that arrive while a process runs into the next request. A number can stay busy for about 10 minutes after its session was last active.
 
-**Note:** The invoice-level codes below are a separate list. Inside `data.invoices`, `20` means "VOEN not present", not "Phone Busy".
+**Note:** The invoice-level codes below are a separate list. Inside `data.invoices`, `20` means "buyer is missing", not "Phone Busy".
 
 ## Invoice-Level Errors (err_code: 14)
 
-When `err_code: 14`, check the `data.invoices` array for specific error codes:
+When `err_code: 14`, read `data.invoices` in the order of your invoices. Each invoice has a pair of codes: `[invoice code, item code]`.
 
 ```json
 {
   "err_code": 14,
   "data": {
     "invoices": [
-      [37, 22, 43]
+      [0, 43]
     ]
   }
 }
 ```
 
-This means invoice #1 has 3 errors: code 37, 22, and 43.
+Here invoice #1 has no error of its own (`0`), but one of its items has an empty name (`43`). If the items were not checked, the second value can be an empty array.
+
+A later check can replace an earlier code, so one pair may not show every problem. Check all items of the invoice before you send it again.
 
 ### Invoice Structure Errors
 
 | Code | Error | Fix |
 |------|-------|-----|
-| `20` | VOEN not present | Add `seller` or `buyer` field |
-| `21` | VOEN invalid | Use exactly 10 digits |
+| `18` | `seller` not present | Add `seller` field |
+| `19` | `seller` VOEN invalid | Use exactly 10 digits |
+| `20` | `buyer` not present | Add `buyer` field |
+| `21` | `buyer` VOEN invalid | Use exactly 10 digits |
 | `22` | Main info not present | Add `main_info` field |
 | `23` | Main info empty | Provide non-empty description |
 | `37` | Invoice ID not present | Add `id` field |
-| `38` | Invoice ID too short | Use at least 7 characters |
+| `38` | Invoice ID too short | Use at least 7 ASCII characters, without spaces at the ends |
 | `39` | Items array missing | Add `items` array |
 
 ### Invoice Amount Errors
@@ -85,10 +97,10 @@ This means invoice #1 has 3 errors: code 37, 22, and 43.
 
 | Code | Error | Fix |
 |------|-------|-----|
-| `61` | Invalid invoice type | Use: `default`, `avans`, or `goodsTransfer` |
-| `62` | Avans invoice not found | Verify `main_qaime` exists in portal |
-| `63` | Source warehouse not found | Check `from_wh` value |
-| `64` | Destination warehouse not found | Check `to_wh` value |
+| `61` | Invoice type not supported | Use `default` or `avans`. `goodsTransfer` works only where your installation supports it |
+| `62` | Avans invoice not found | Check the advance qaime you refer to |
+| `63` | Source warehouse missing | Add `from_wh` for a goods transfer |
+| `64` | Destination warehouse missing | Add `to_wh` for a goods transfer |
 
 ## Item-Level Errors
 
@@ -104,8 +116,8 @@ These errors indicate problems with individual line items:
 | `43` | Item name empty | Provide product name |
 | `44` | Unit not present | Add `unit` field |
 | `45` | Unit empty | Provide unit (e.g., "pcs", "kg") |
-| `50` | Barcode invalid | Use numeric characters only |
-| `51` | Barcode not numeric | Use digits only |
+| `50` | Barcode not present | Send a string of digits |
+| `51` | Reserved | Barcodes must still contain only digits: they are checked during the import |
 
 ### Item Amount Errors
 
@@ -115,7 +127,27 @@ These errors indicate problems with individual line items:
 | `47` | Unit price invalid | Use positive number |
 | `48` | Quantity not present | Add `quantity` field |
 | `49` | Quantity invalid | Use positive number |
-| `52-60` | Item total sums invalid | Check item amount calculations |
+| `52`, `53` | `subtotal1` not present / not positive | Use positive number |
+| `54`, `55` | `subtotal2` not present / not positive | Use positive number |
+| `56`, `57` | `total` not present / not positive | Use positive number |
+| `58`, `59` | `aksiz` / `aksizgrade` invalid | Use non-negative number |
+| `60`, `61` | `apply_vat_amount` / `skip_vat_amount` invalid | Use non-negative number |
+| `62`, `63` | `vat_zero` / `vat_free` invalid | Use non-negative number |
+| `64`, `65` | `vat_amount` / `transport_tax` invalid | Use non-negative number |
+
+## Deletion Errors
+
+The deletion endpoints use some of the same numbers with other meanings.
+
+| Endpoint | Code | Meaning |
+|----------|------|---------|
+| `/inv/delete` | `15` | Too many IDs in one request (the limit is 500) |
+| `/inv/delete` | `16` | Wrong company |
+| `/inv/delete` | `17` | Some IDs don't match unsubmitted invoices that can be deleted |
+| `/inv/delete` | `18` | A linked qaime is no longer portal-only |
+| `/etx/delete` | `17` | The search by serie and number failed, or the qaime was not found |
+| `/etx/delete` | `18` | The portal could not read the matching qaimes |
+| `/etx/delete` | `19` | The number of qaimes that can be deleted doesn't match your list. Check the seller, the folder, `Is_signed` and repeated numbers |
 
 ## Common Error Scenarios
 
@@ -151,9 +183,9 @@ These errors indicate problems with individual line items:
 ```
 
 **Interpretation:**
-- Invoice #1 has 2 errors
-- Error 37: Invoice ID missing
-- Error 43: Item name is empty
+- The pair belongs to invoice #1
+- Invoice code 37: Invoice ID missing
+- Item code 43: Item name is empty
 
 **Fix:**
 ```json
@@ -167,12 +199,12 @@ These errors indicate problems with individual line items:
     "sum_subtotal2": 100,
     "sum_total": 100,
     "items": [{
-      "id": "PROD-001",
+      "id": "1000000001",
       "name": "Product Name",  // ← Added (fixes error 43)
       "unit": "pcs",
       "unit_price": 100,
       "quantity": 1,
-      "barcode": "PROD-001000",
+      "barcode": "1000000001000",
       "subtotal1": 100,
       "subtotal2": 100,
       "total": 100
@@ -190,7 +222,7 @@ These errors indicate problems with individual line items:
   "err_code": 14,
   "err_msg": "",
   "data": {
-    "invoices": [[20]]
+    "invoices": [[20, 0]]
   }
 }
 ```
@@ -218,7 +250,7 @@ These errors indicate problems with individual line items:
 
 **Note:** This is NOT a validation error (err_code 14). The invoice structure was correct, but e-taxes rejected it for business reasons (e.g., invalid VOEN in e-taxes system).
 
-**What to do:** If e-taxes rejected the invoice data, as here, fix the data first: sending the same data again gives the same answer. Otherwise send the same request again until the process ends in status 2 (see [Resending a Request](./polling-guide.md#resending-a-request)). A status 3 can also come after the invoices were signed (`invoice_signed: true`); resending settles it without creating a second qaime.
+**What to do:** If e-taxes rejected the invoice data, as here, fix the data first: sending the same data again gives the same answer. Otherwise a status 3 can still leave some invoices signed, so [check each signature](./polling-guide.md#check-each-invoices-signature) and [resend](./polling-guide.md#resending-a-request) only the invoices that are not signed, with the same ERP IDs.
 
 ## Debugging Tips
 
@@ -331,29 +363,30 @@ async function callVatPortalAPI(endpoint, payload) {
 ### Critical Errors (Stop Execution)
 - **5** - Auth failed → Fix credentials
 - **14** - Validation failed → Fix invoice data
-- **15** - No ASAN → Configure in portal
+- **7, 8** - Company not found or no access → Check the subdomain and `phone`
+- **15** - No usable ASAN number → Configure in portal
 
-### Retryable Errors
-- **10, 11, 12, 16** - Server error → Retry with backoff
+### Check First, Then Retry
+- **10–13, 16, 21** - The process could not start → Check whether it started, then send again
 - **20** - Phone busy → Send the invoices with the next request, after the running process ends
 
 ### Client Errors (Fix Code)
 - **1, 2, 3** - Request format → Fix request structure
 - **4, 6** - Missing data → Add required fields
 
-### Already Done
-- **17** - Duplicate → The invoice is already in the portal with its signed qaime; nothing more to do for it
+### Already in the Portal
+- **17** - Check each invoice's signature. Signed invoices are done
 
 ## Need Help?
 
 Can't figure out an error?
 
 1. **Search this doc** - Use Ctrl+F to find error code
-2. **Check examples** - See [examples section](../examples/)
+2. **Check examples** - See [examples section](./examples.md)
 3. **Validate JSON** - Use online JSON validator
 4. **Test with curl** - Isolate the issue
 5. **Contact support** - With full error details
 
 ---
 
-[← Back to Documentation](../README.md) | [View Examples →](../examples/)
+[← Back to Documentation](../README.md) | [View Examples →](./examples.md)

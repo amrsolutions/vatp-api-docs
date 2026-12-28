@@ -14,10 +14,12 @@ The VatPortal API allows you to delete invoices (qaimes) from both the portal an
 - Only specific invoice statuses can be deleted (see below)
 - This operation is **irreversible** once completed
 - Returns a process ID for monitoring the deletion progress
+- The response only shows that the process started. Check its result before you treat a qaime as deleted
+- This feature must be enabled for your portal
 
 ## When to Use This Endpoint
 
-Use `DELETE /api/etx/delete` when you need to delete invoices by their e-taxes qaime number (serie/number format).
+Use `POST /api/etx/delete` when you need to delete invoices by their e-taxes qaime number (serie/number format).
 
 ### Deletable Invoice Statuses
 
@@ -39,16 +41,19 @@ You **cannot** delete invoices that are:
 | **Identifies invoices by** | Qaime serie/number | ERP ID |
 | **Deletes from** | Portal + E-taxes | Portal only |
 | **Can delete signed invoices** | ✅ Yes (if pending approval) | ❌ No |
-| **Can delete drafts** | ✅ Yes | ✅ Yes |
+| **Can delete drafts** | ✅ Yes | ✅ Only if not uploaded to e-taxes |
 | **Returns process ID** | ✅ Yes (async operation) | ❌ No (direct) |
+| **IDs per request** | - | 1–500 different IDs |
 | **Use case** | Delete from e-taxes system | Delete local drafts only |
+
+See [Delete Unsubmitted Invoices](./import-upload-invoices.md#delete-unsubmitted-invoices) for `/api/inv/delete`.
 
 ---
 
 ## Endpoint
 
 ```
-DELETE https://<company>.vatportal.az/api/etx/delete
+POST https://<company>.vatportal.az/api/etx/delete
 ```
 
 ## Request Parameters
@@ -58,7 +63,7 @@ DELETE https://<company>.vatportal.az/api/etx/delete
 | `username` | Portal username | Yes | - |
 | `password` | Portal password | Yes | - |
 | `serialNumbers` | Array of qaime serie/numbers to delete | Yes | - |
-| `is_signed` | Whether the invoices in the array are signed | No | `false` |
+| `Is_signed` | Whether the invoices in the array are signed | No | `false` |
 
 ### Serial Number Format
 
@@ -66,12 +71,14 @@ The `serialNumbers` parameter must contain qaime numbers in the **"SERIE NUMBER"
 
 - **Format:** `"SERIE NUMBER"` (serie, space, number)
 - **Example:** `"MT2401 10000000"`
-- **Series:** 2-4 uppercase letters (e.g., AA, MT, ABC)
-- **Number:** 8-10 digits
+- **Serie:** letters and digits, for example `MT2401`
+- **Number:** digits, for example `10000000`
 
 **Important:** All invoices in the `serialNumbers` array must be in the same folder (either all in draft folder or all in sent folder).
 
-### is_signed Parameter
+### Is_signed Parameter
+
+The letter case matters: write `Is_signed` with a capital **I**. With any other spelling the default applies.
 
 - `false` (default) - Invoices are in the **draft** folder
 - `true` - Invoices are in the **sent** folder (signed, awaiting approval)
@@ -91,7 +98,7 @@ The `serialNumbers` parameter must contain qaime numbers in the **"SERIE NUMBER"
     "AA2401 10000002",
     "AA2401 10000003"
   ],
-  "is_signed": false
+  "Is_signed": false
 }
 ```
 
@@ -105,19 +112,19 @@ The `serialNumbers` parameter must contain qaime numbers in the **"SERIE NUMBER"
     "MT2412 25000100",
     "MT2412 25000101"
   ],
-  "is_signed": true
+  "Is_signed": true
 }
 ```
 
 ### Example 3: Using Token Authentication
 
 ```bash
-curl -X DELETE https://company.vatportal.az/api/etx/delete \
+curl -X POST https://company.vatportal.az/api/etx/delete \
   -H "x-vatpapikey: YOUR_TOKEN" \
   -H "Content-Type: application/json" \
   -d '{
     "serialNumbers": ["AA2501 10000050"],
-    "is_signed": false
+    "Is_signed": false
   }'
 ```
 
@@ -151,7 +158,7 @@ curl -X DELETE https://company.vatportal.az/api/etx/delete \
 ```json
 {
   "err_code": 19,
-  "err_msg": "Qaime not found or not in specified folder"
+  "err_msg": ""
 }
 ```
 
@@ -164,7 +171,7 @@ Since deletion is an asynchronous operation, use the process ID to monitor progr
 ### Check Process Status
 
 ```bash
-curl -X GET https://company.vatportal.az/api/job/read_proc_status \
+curl -X POST https://company.vatportal.az/api/job/read_proc_status \
   -H "Content-Type: application/json" \
   -d '{
     "username": "myusername",
@@ -190,6 +197,8 @@ curl -X GET https://company.vatportal.az/api/job/read_proc_status \
 ```
 
 **Status Codes:**
+- `0` - Waiting
+- `1` - Running
 - `2` - Process completed successfully
 - `3` - Process completed with errors
 
@@ -199,7 +208,7 @@ curl -X GET https://company.vatportal.az/api/job/read_proc_status \
 
 ```bash
 # Step 1: Initiate deletion
-curl -X DELETE https://company.vatportal.az/api/etx/delete \
+curl -X POST https://company.vatportal.az/api/etx/delete \
   -H "Content-Type: application/json" \
   -d '{
     "username": "myuser",
@@ -208,13 +217,13 @@ curl -X DELETE https://company.vatportal.az/api/etx/delete \
       "AA2501 10000001",
       "AA2501 10000002"
     ],
-    "is_signed": false
+    "Is_signed": false
   }'
 
 # Response: {"err_code": 0, "data": {"id": 123}}
 
 # Step 2: Monitor deletion progress
-curl -X GET https://company.vatportal.az/api/job/read_proc_status \
+curl -X POST https://company.vatportal.az/api/job/read_proc_status \
   -H "Content-Type: application/json" \
   -d '{
     "username": "myuser",
@@ -235,18 +244,23 @@ curl -X GET https://company.vatportal.az/api/job/read_proc_status \
 |------------|-------------|----------|
 | 4 | Empty username or password | Provide valid credentials |
 | 5 | Invalid username or password | Check credentials |
-| 19 | Qaime not found or not in specified folder | Verify qaime numbers and `is_signed` parameter |
+| 17 | The search by serie and number failed, or the qaime was not found | Verify qaime numbers |
+| 18 | The portal could not read the matching qaimes | Try again later or contact support |
+| 19 | The number of qaimes that can be deleted doesn't match your list | See below |
 
-### Error Code 19: Qaime Not Found
+These codes are only for this endpoint. In an import, `17` has [another meaning](./error-codes.md#error-17-already-in-the-portal).
 
-This error occurs when:
-- The qaime serie/number doesn't exist
-- The qaime is in the wrong folder (check `is_signed` parameter)
+### Error Code 19: The List Doesn't Match
+
+The portal found a different number of deletable qaimes than you listed. This happens when:
+- A qaime belongs to another seller
+- The same number is in the list twice
+- The qaime is in the wrong folder (check `Is_signed` parameter)
 - The qaime status doesn't allow deletion (already approved, etc.)
 
 **Solution:**
 1. Verify the qaime serie/number is correct
-2. Check if invoices are signed or draft (set `is_signed` correctly)
+2. Check if invoices are signed or draft (set `Is_signed` correctly)
 3. Verify invoice status in portal
 4. Ensure all invoices in the array are in the same folder
 
@@ -276,7 +290,7 @@ This error occurs when:
 ### ✅ DO
 
 - **Verify invoice status** before deletion
-- **Use the correct `is_signed` parameter** (match the folder)
+- **Use the correct `Is_signed` parameter** (match the folder)
 - **Monitor the process** using the returned process ID
 - **Keep all invoices in same folder** (all draft OR all signed)
 - **Log deletion requests** for audit purposes
@@ -327,7 +341,7 @@ The system maintains logs of:
     "AA2501 10000013",
     "AA2501 10000014"
   ],
-  "is_signed": false
+  "Is_signed": false
 }
 ```
 
@@ -342,7 +356,7 @@ The system maintains logs of:
   "serialNumbers": [
     "MT2412 25000100"
   ],
-  "is_signed": true
+  "Is_signed": true
 }
 ```
 
@@ -358,7 +372,7 @@ The system maintains logs of:
     "TEST01 99990001",
     "TEST01 99990002"
   ],
-  "is_signed": false
+  "Is_signed": false
 }
 ```
 
@@ -371,7 +385,7 @@ If you're currently using `/api/inv/delete` and need to delete from e-taxes:
 ### Before (Portal Only)
 
 ```json
-DELETE /api/inv/delete
+POST /api/inv/delete
 {
   "username": "user",
   "password": "pass",
@@ -382,12 +396,12 @@ DELETE /api/inv/delete
 ### After (Portal + E-taxes)
 
 ```json
-DELETE /api/etx/delete
+POST /api/etx/delete
 {
   "username": "user",
   "password": "pass",
   "serialNumbers": ["AA2501 10000001", "AA2501 10000002"],  // Qaime numbers
-  "is_signed": false
+  "Is_signed": false
 }
 ```
 

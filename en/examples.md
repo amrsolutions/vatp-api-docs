@@ -23,12 +23,12 @@ curl -X POST https://company.vatportal.az/api/inv/import_upload_invoices.php \
       "sum_vat_amount": 18,
       "sum_total": 118,
       "items": [{
-        "id": "PROD-123",
+        "id": "1000000123",
         "name": "Laptop Dell Inspiron 15",
         "unit": "pcs",
         "unit_price": 100,
         "quantity": 1,
-        "barcode": "PROD-123000",
+        "barcode": "1000000123000",
         "subtotal1": 100,
         "subtotal2": 100,
         "apply_vat_amount": 100,
@@ -196,9 +196,12 @@ curl -X POST https://company.vatportal.az/api/inv/import_upload_invoices.php \
 }
 ```
 
-**Result:** Qaime number `AA25010000123`
+**Result:** Qaime number `MT2501 10000123`
 
 **Step 2: Create final invoice based on advance**
+
+Give the sale its own ERP ID. Some installations take the reference as `"main_qaime": "MT2501 10000123"` instead of `main_serial` and `main_number` (see [Advance reference](./import-upload-invoices.md#example-4-invoice-based-on-avans)).
+
 ```json
 {
   "username": "your_username",
@@ -206,7 +209,8 @@ curl -X POST https://company.vatportal.az/api/inv/import_upload_invoices.php \
   "upload": true,
   "invoices": [{
     "id": "FINAL-2025-001",
-    "main_qaime": "AA25010000123",
+    "main_serial": "MT2501",
+    "main_number": "10000123",
     "main_info": "Final delivery of office furniture",
     "seller": "1111111111",
     "buyer": "0000000000",
@@ -216,12 +220,12 @@ curl -X POST https://company.vatportal.az/api/inv/import_upload_invoices.php \
     "sum_vat_amount": 180,
     "sum_total": 1180,
     "items": [{
-      "id": "FURNITURE-001",
+      "id": "1000000002",
       "name": "Complete office furniture set",
       "unit": "set",
       "unit_price": 1000,
       "quantity": 1,
-      "barcode": "FURNITURE-001000",
+      "barcode": "1000000002000",
       "subtotal1": 1000,
       "subtotal2": 1000,
       "apply_vat_amount": 1000,
@@ -236,7 +240,7 @@ curl -X POST https://company.vatportal.az/api/inv/import_upload_invoices.php \
 
 ## Example 5: Goods Transfer Between Warehouses
 
-**Scenario:** Move inventory from main warehouse to branch
+**Scenario:** Move inventory from main warehouse to branch (only where your installation supports `goodsTransfer`)
 
 ```json
 {
@@ -257,12 +261,12 @@ curl -X POST https://company.vatportal.az/api/inv/import_upload_invoices.php \
     "sum_subtotal2": 5000,
     "sum_total": 5000,
     "items": [{
-      "id": "PROD-567",
+      "id": "1000000567",
       "name": "Building materials - cement 50kg",
       "unit": "bag",
       "unit_price": 25,
       "quantity": 200,
-      "barcode": "PROD-567000",
+      "barcode": "1000000567000",
       "subtotal1": 5000,
       "subtotal2": 5000,
       "total": 5000
@@ -299,12 +303,12 @@ async function uploadInvoice() {
           sum_vat_amount: 18,
           sum_total: 118,
           items: [{
-            id: 'PROD-001',
+            id: '1000000001',
             name: 'Product',
             unit: 'pcs',
             unit_price: 100,
             quantity: 1,
-            barcode: 'PROD-001000',
+            barcode: '1000000001000',
             subtotal1: 100,
             subtotal2: 100,
             apply_vat_amount: 100,
@@ -416,7 +420,9 @@ async function completeInvoiceFlow() {
       return;
     }
     
-    console.log('Invoice uploaded successfully!');
+    // For production, also check each invoice's signature:
+    // see "Check Each Invoice's Signature" in the Polling Guide
+    console.log('Process completed');
     
     // Get qaime number
     const qaime = await getQaimeNumber('SALE-2025-100');

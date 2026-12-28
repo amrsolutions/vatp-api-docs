@@ -12,7 +12,7 @@ The API is part of [VAT Portal](https://vatportal.az/en), AMR Solutions' platfor
 
 **Get started in 5 minutes** • No complex setup • Production-ready
 
-[**🚀 Quick Start Guide**](./quickstart.md) &nbsp;&nbsp;&nbsp; [**🤝 I'm a Partner**](./partner-integration.md) &nbsp;&nbsp;&nbsp; [**📞 Get Support**](#support)
+[**🚀 Quick Start Guide**](./quickstart.md) &nbsp;&nbsp;&nbsp; [**🤝 I'm a Partner**](./partner-integration.md) &nbsp;&nbsp;&nbsp; [**📞 Get Support**](#-support)
 
 ### 🧪 Interactive API Testing
 
@@ -68,21 +68,21 @@ Perfect if you **manage multiple companies** and need to operate on their behalf
 - ✅ Token-based authentication with 2FA renewal
 - ✅ Support for 18% VAT and simplified taxation
 
-## 🆕 What's New in v8.0
+## 🆕 What's New in v9.1
 
-**Released:** August 7, 2025
+**Released:** December 28, 2026
 
-- Added filtering by **invoice status** to download method
-- Added filtering by **invoice kind/type** to download method
-- Enhanced `inc_status` and `exc_status` parameters
-- Enhanced `inc_kinds` and `exc_kinds` parameters
-- Better control over bulk invoice downloads
+- All reading and deleting endpoints are documented as `POST`
+- How to [check each invoice's signature](./polling-guide.md#check-each-invoices-signature) before you resend a request
+- Clear difference between the **secret API key** and the **access token**
+- Complete [error codes](./error-codes.md), including the deletion codes
+- New sections for [reading invoices](./import-upload-invoices.md#read-invoices-with-qaime-numbers) and [deleting unsubmitted invoices](./import-upload-invoices.md#delete-unsubmitted-invoices)
 
 [Full changelog →](./CHANGELOG.md)
 
 ---
 
-**Version:** 8.0 • **Last Updated:** August 7, 2025 • **Base URL:** `https://<company>.vatportal.az/api`
+**Version:** 9.1 • **Last Updated:** December 28, 2026 • **Base URL:** `https://<company>.vatportal.az/api`
 
 ## 📋 Documentation Navigation
 
@@ -110,25 +110,27 @@ Perfect if you **manage multiple companies** and need to operate on their behalf
 
 ## 📡 Available Endpoints
 
+Every endpoint uses `POST`, except `GET /auth/reset_start.php`.
+
 ### Invoice Management
 - [`POST /inv/import_upload_invoices.php`](./import-upload-invoices.md#endpoint) - Import and upload invoices
-- [`GET /inv/read_invoices`](./import-upload-invoices.md#read-invoices-with-qaime-numbers) - Read invoices with qaime numbers
-- [`DELETE /inv/delete`](./import-upload-invoices.md#delete-unsubmitted-invoices) - Delete unsubmitted invoices by ERP ID
+- [`POST /inv/read_invoices`](./import-upload-invoices.md#read-invoices-with-qaime-numbers) - Read invoices with qaime numbers
+- [`POST /inv/delete`](./import-upload-invoices.md#delete-unsubmitted-invoices) - Delete unsubmitted invoices by ERP ID
 
 ### Process Monitoring
-- [`GET /job/read_proc_status`](./polling-guide.md) - Check process status
-- [`GET /job/read_proc_data`](./polling-guide.md) - Get detailed process data
+- [`POST /job/read_proc_status`](./polling-guide.md) - Check process status
+- [`POST /job/read_proc_data`](./polling-guide.md#check-each-invoices-signature) - Check each invoice's signature
 
 💡 **Learn best practices:** [Polling Guide](./polling-guide.md) - Recommended polling intervals, exponential backoff, and error handling
 
 ### E-taxes Integration
 - [`POST /etx/import`](./download-from-etaxes.md#step-1-start-download-process) - Download qaimes from online system (v7.0)
-- [`GET /etx/read_invoices`](./download-from-etaxes.md#step-2-read-downloaded-invoice-data) - Read raw qaimes data (v7.0+)
-- [`DELETE /etx/delete`](./delete-etaxes-invoices.md#endpoint) - Delete qaimes by serie/number
+- [`POST /etx/read_invoices`](./download-from-etaxes.md#step-2-read-downloaded-invoice-data) - Read raw qaimes data (v7.0+)
+- [`POST /etx/delete`](./delete-etaxes-invoices.md#endpoint) - Delete qaimes by serie/number
 
 ### Authentication
-- [`GET /auth/reset_start.php`](./authentication.md#step-1-initiate-token-renewal) - Initiate token renewal
-- [`POST /auth/reset_confirm.php`](./authentication.md#step-2-confirm-token-renewal) - Confirm token renewal
+- [`GET /auth/reset_start.php`](./authentication.md#step-1-initiate-renewal) - Initiate token renewal
+- [`POST /auth/reset_confirm.php`](./authentication.md#step-3-confirm-renewal) - Confirm token renewal
 
 ## 🌍 Supported Invoice Types
 
@@ -136,10 +138,11 @@ Perfect if you **manage multiple companies** and need to operate on their behalf
 |------|-------------|
 | `defaultInvoice` | Standard goods/services invoice |
 | `advanceInvoice` | Advance payment invoice |
-| `goodsTransfer` | Goods transfer between warehouses |
 | `returnInvoice` | Product return invoice |
 | `agent` | Agent/commission sales |
 | `exportNoteInvoice` | Export with export note |
+
+These codes are for the download filters. When you import an invoice, `type` is `default` or `avans` (and `goodsTransfer`, if your installation supports it).
 
 [See all invoice types →](./invoice-types.md)
 
@@ -191,7 +194,7 @@ Currently, VatPortal API requires direct HTTP requests. Community SDKs:
 - **Python** - Coming soon
 - **C#/.NET** - Coming soon
 
-Want to contribute an SDK? [Contact support](#support)
+Want to contribute an SDK? [Contact support](#-support)
 
 ## 📞 Support
 
@@ -208,5 +211,5 @@ This API is available to registered VatPortal subscribers. Credentials are provi
 ---
 
 **Built by:** AMR Solutions  
-**API Version:** 8.0  
-**Documentation Version:** 8.0.0
+**API Version:** 9.1  
+**Documentation Version:** 9.1.0

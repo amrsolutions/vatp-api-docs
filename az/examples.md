@@ -23,12 +23,12 @@ curl -X POST https://company.vatportal.az/api/inv/import_upload_invoices.php \
       "sum_vat_amount": 18,
       "sum_total": 118,
       "items": [{
-        "id": "PROD-123",
+        "id": "1000000123",
         "name": "Noutbuk Dell Inspiron 15",
         "unit": "ədəd",
         "unit_price": 100,
         "quantity": 1,
-        "barcode": "PROD-123000",
+        "barcode": "1000000123000",
         "subtotal1": 100,
         "subtotal2": 100,
         "apply_vat_amount": 100,
@@ -105,11 +105,13 @@ curl -X POST https://company.vatportal.az/api/inv/import_upload_invoices.php \
 }
 ```
 
-**Nəticə:** Qaime nömrəsi `AA25010000123`
+**Nəticə:** Qaime nömrəsi `MT2501 10000123`
+
+**Addım 2:** Yekun satışı ayrıca ERP ID ilə göndərin və avans qaiməsinə istinad edin. [Avansa əsaslanan qaimə nümunəsinə](./import-upload-invoices.md#nümunə-4-avansa-əsaslanan-qaimə) baxın.
 
 ## Nümunə 4: Anbarlar Arası Mal Köçürməsi
 
-**Ssenarı:** İnventarı əsas anbardan filialaseçin
+**Ssenarı:** İnventarı əsas anbardan filiala köçürün (yalnız quraşdırmanız `goodsTransfer` növünü dəstəklədikdə)
 
 ```json
 {
@@ -128,12 +130,12 @@ curl -X POST https://company.vatportal.az/api/inv/import_upload_invoices.php \
     "sum_subtotal2": 5000,
     "sum_total": 5000,
     "items": [{
-      "id": "PROD-567",
+      "id": "1000000567",
       "name": "Tikinti materialları - sement 50kq",
       "unit": "çuval",
       "unit_price": 25,
       "quantity": 200,
-      "barcode": "PROD-567000",
+      "barcode": "1000000567000",
       "subtotal1": 5000,
       "subtotal2": 5000,
       "total": 5000
@@ -168,12 +170,12 @@ async function uploadInvoice() {
           sum_vat_amount: 18,
           sum_total: 118,
           items: [{
-            id: 'PROD-001',
+            id: '1000000001',
             name: 'Məhsul',
             unit: 'ədəd',
             unit_price: 100,
             quantity: 1,
-            barcode: 'PROD-001000',
+            barcode: '1000000001000',
             subtotal1: 100,
             subtotal2: 100,
             apply_vat_amount: 100,
@@ -285,7 +287,9 @@ async function completeInvoiceFlow() {
       return;
     }
     
-    console.log('Qaimə uğurla yükləndi!');
+    // Canlı istifadədə hər qaimənin imzasını da yoxlayın:
+    // Polling Bələdçisində "Hər qaimənin imzasını yoxlayın" bölməsinə baxın
+    console.log('Proses tamamlandı');
     
     // Qaime nömrəsini əldə et
     const qaime = await getQaimeNumber('SALE-2025-100');

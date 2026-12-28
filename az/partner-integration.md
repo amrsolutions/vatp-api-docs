@@ -14,7 +14,7 @@ VatPortal Partner Proqramı inteqrasiya partnyorlarına tək API inteqrasiyası 
 | **Subdomen** | `company.vatportal.az` | `partnername.vatportal.az` |
 | **Müştəri Konteksti** | Tək şirkət (implicit) | Çoxlu müştərilər (`phone` vasitəsilə açıq) |
 | **Autentifikasiya** | İstifadəçi adı/parol və ya token | İstifadəçi adı/parol və ya token |
-| **Phone Parametri** | Tələb olunmur | **BÜTÜN API çağırışlarında tələb olunur** |
+| **Phone Parametri** | Yalnız endirilmiş qaimələri oxumaq üçün | **Bütün qaimə və proses sorğularında tələb olunur** |
 | **İstifadə Halı** | Bir şirkət üçün birbaşa inteqrasiya | Bir neçə şirkəti idarə edən xidmət təminatçısı |
 
 ## Partner İnteqrasiyası Necə İşləyir
@@ -79,7 +79,7 @@ curl -X POST https://partnername.vatportal.az/api/inv/import_upload_invoices.php
   }'
 ```
 
-**Əsas Fərq:** Partnerlər hər API çağırışında **həmişə `phone` parametrini daxil etməlidirlər**.
+**Əsas Fərq:** Partnerlər qaimə və proses sorğularına **həmişə `phone` parametrini daxil edirlər**.
 
 ## API Çağırışlarına Tələb Olunan Dəyişikliklər
 
@@ -102,66 +102,46 @@ curl -X POST https://partnername.vatportal.az/api/inv/import_upload_invoices.php
 }
 ```
 
-## Bütün Endpointlər Phone Parametri Tələb Edir
+## Phone Parametri Tələb Edən Endpointlər
 
-Partner icazə məlumatlarından istifadə edərkən **BÜTÜN** API endpointlərində `phone` parametri daxil edilməlidir:
+Tokenlə daxil olsanız belə, qaimə və proses sorğularının hamısına `phone` əlavə edin. Bir neçə şirkətlə işləyən mühasiblər üçün də eyni qayda keçərlidir:
 
 ### Qaimə Əməliyyatları
 - ✅ `POST /inv/import_upload_invoices.php` - `phone` daxil edin
-- ✅ `GET /inv/read_invoices` - `phone` daxil edin
-- ✅ `DELETE /inv/delete` - `phone` daxil edin
+- ✅ `POST /inv/read_invoices` - `phone` daxil edin
+- ✅ `POST /inv/delete` - `phone` daxil edin
 
 ### E-taxes İnteqrasiyası
 - ✅ `POST /etx/import` - `phone` daxil edin
-- ✅ `GET /etx/read_invoices` - `phone` daxil edin
-- ✅ `DELETE /etx/delete` - `phone` daxil edin
+- ✅ `POST /etx/read_invoices` - `phone` daxil edin
+- ✅ `POST /etx/delete` - `phone` daxil edin
 
 ### Proses Monitorinqi
-- ✅ `GET /job/read_proc_status` - `phone` daxil edin
-- ✅ `GET /job/read_proc_data` - `phone` daxil edin
+- ✅ `POST /job/read_proc_status` - `phone` daxil edin
+- ✅ `POST /job/read_proc_data` - `phone` daxil edin
 
 ### Autentifikasiya Token Yeniləməsi
-- ✅ `GET /auth/reset_start.php` - Sorğu sətirində `phone` daxil edin
-- ✅ `POST /auth/reset_confirm.php` - `phone` daxil edin
+Token öz partner hesabınız üçün yenilənir, ona görə `phone` yox, yalnız `login` lazımdır. [Autentifikasiya](./authentication.md#token-yeniləməsi-2fa-axını) bölməsinə baxın.
 
 ## Xəta İşləmə
 
-### Phone Parametri Çatışmır
-
-Əgər partner `phone` parametri olmadan API çağırışı etsə:
+Xəta olduqda cavabda `res: 0` və `err_code` qaytarılır. `err_msg` boş ola bilər, ona görə koda əsaslanın:
 
 ```json
 {
   "res": 0,
-  "err_code": 15,
-  "err_msg": "Partner hesabları üçün telefon nömrəsi tələb olunur",
-  "data": null
+  "err_code": 8,
+  "err_msg": ""
 }
 ```
 
-### Yanlış Telefon Nömrəsi
+| Kod | Mənası | Nəyi yoxlamalı |
+|-----|--------|----------------|
+| `8` | Hesabınızın `phone` ilə seçilən şirkətə giriş hüququ yoxdur | Şirkət partner hesabınızda qeydiyyatdan keçib və təsdiqlənib |
+| `15` | Nömrə qeydiyyatdan keçmiş ASAN İmza nömrələri arasında tapılmadı və ya yararlı deyil | Nömrə portala əlavə edilib və `994XXXXXXXXX` formatında yazılıb |
+| `100` | Partner balansınız endirmə üçün kifayət etmir | Balansınızı yoxlayın və ya hesab menecerinizlə əlaqə saxlayın |
 
-Əgər telefon nömrəsi partner üçün qeydiyyatdan keçməyibsə:
-
-```json
-{
-  "res": 0,
-  "err_code": 16,
-  "err_msg": "Telefon nömrəsi tapılmadı və ya bu partner üçün icazəli deyil",
-  "data": null
-}
-```
-
-### Telefon Nömrəsi Format Xətası
-
-```json
-{
-  "res": 0,
-  "err_code": 17,
-  "err_msg": "Yanlış telefon nömrəsi formatı. 994XXXXXXXXX istifadə edin",
-  "data": null
-}
-```
+[Bütün xəta kodlarına](./error-codes.md) baxın.
 
 ## Tam Nümunə: Partner Qaimə Yükləmə
 
@@ -184,12 +164,12 @@ Partner icazə məlumatlarından istifadə edərkən **BÜTÜN** API endpointlə
       "sum_total": 1180.00,
       "items": [
         {
-          "id": "PROD001",
+          "id": "1000000001",
           "name": "Məhsul Adı",
           "unit": "ədəd",
           "unit_price": 10.00,
           "quantity": 100,
-          "barcode": "PROD001000",
+          "barcode": "1000000001000",
           "subtotal1": 1000.00,
           "subtotal2": 1000.00,
           "apply_vat_amount": 1000.00,
@@ -236,7 +216,7 @@ Hesabınızı partner hesabına çevirmək üçün VatPortal dəstək komandası
 Bütün müştərilərinizi VatPortal partner portalı vasitəsilə əlavə edin.
 
 ### Addım 3: İnteqrasiyanızı Yeniləyin
-**Bütün** API çağırışlarına `phone` parametrini əlavə edin:
+Qaimə və proses sorğularının hamısına `phone` parametrini əlavə edin:
 
 ```javascript
 // Əvvəl (Müəssisə)
@@ -267,5 +247,5 @@ Partner proqramı sorğuları üçün:
 
 ---
 
-**Son Yenilənmə:** 28 Dekabr 2025
+**Son Yenilənmə:** 28 Dekabr 2026
 **Tətbiq olunur:** Partner Proqramı iştirakçılarına

@@ -67,10 +67,10 @@ The OpenAPI spec includes:
 - ✅ Import & Upload Invoices (`POST /inv/import_upload_invoices.php`)
 - ✅ Read Invoices (`POST /inv/read_invoices`)
 - ✅ Download from E-taxes (`POST /etx/import`)
-- ✅ Read Downloaded Invoices (`GET /etx/read_invoices`)
-- ✅ Delete E-taxes Invoices (`DELETE /etx/delete`)
-- ✅ Read Process Status (`GET /job/read_proc_status`)
-- ✅ Read Process Data (`GET /job/read_proc_data`)
+- ✅ Read Downloaded Invoices (`POST /etx/read_invoices`)
+- ✅ Delete E-taxes Invoices (`POST /etx/delete`)
+- ✅ Read Process Status (`POST /job/read_proc_status`)
+- ✅ Read Process Data (`POST /job/read_proc_data`)
 
 ## Customization
 

@@ -2,7 +2,7 @@
 
 Official API documentation for VatPortal - Integration with Azerbaijan's e-taxes.gov.az system.
 
-**Version:** 8.0
+**Version:** 9.1
 **Live Documentation:** https://amrsolutions.github.io/vatp-api-docs/
 
 ## 📖 Available Languages
