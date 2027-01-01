@@ -25,12 +25,12 @@ E-taxes-dan qaimələrin yüklənməsi iki API çağırışı tələb edir:
 ## Autentifikasiya və Müştəri Konteksti
 
 ### Korporativ Müştərilər üçün
-- **Yükləməni başlatmaq üçün `phone` lazım deyil**, amma [yüklənmiş məlumatları oxuyanda](#addım-2-yüklənmiş-qaimə-məlumatlarını-oxuyun) məcburidir
+- **Yükləməni başladarkən `phone` istəyə bağlıdır.** Göstərilmədikdə portal hesabınızdakı aktiv ASAN İmza nömrəsini, o olmadıqda isə şirkətin aktiv nömrəsini seçir. Yanlış və ya aktiv olmayan nömrə `15` xətasını qaytarır. Bu sahə [yüklənmiş məlumatları oxuyanda](#addım-2-yüklənmiş-qaimə-məlumatlarını-oxuyun) məcburidir
 - `username`/`password` və ya token autentifikasiyasından istifadə edin
 - Subdomen formatı: `company.vatportal.az`
 
 ### Partnerlər və Mühasiblər üçün
-- **`phone` parametri bütün API çağırışlarında TƏLƏB OLUNUR**
+- **`phone` parametri bütün API çağırışlarında, tokenlə də TƏLƏB OLUNUR**
 - Hansı müştəri adından əməliyyat apardığınızı müəyyən edir
 - Format: `994XXXXXXXXX` (ASAN telefon nömrəsi)
 - Subdomen formatı: `partnername.vatportal.az`
@@ -53,19 +53,21 @@ POST https://<company>.vatportal.az/api/etx/import
 |----------|--------|--------------|----------|
 | `username` | Portal istifadəçi adı | Bəli | - |
 | `password` | Portal parolu | Bəli | - |
-| `phone` | ASAN telefon nömrəsi (format: 994XXXXXXXXX) **[Yalnız partnerlər üçün]** | Partnerlər: Bəli<br>Korporativ: Xeyr | - |
-| `date_from` | E-taxes-da qaimənin yaradılma başlanğıc tarixi (dd.mm.yyyy və ya dd.mm.yyyy hh:mm) | Bəli | - |
-| `date_to` | E-taxes-da qaimənin yaradılma bitmə tarixi (dd.mm.yyyy və ya dd.mm.yyyy hh:mm) | Bəli | - |
+| `phone` | Şirkətin aktiv ASAN telefon nömrəsi (format: 994XXXXXXXXX) | Partnerlər: Bəli<br>Korporativ: Xeyr | - |
+| `date_from` | E-taxes-da qaimənin yaradılma başlanğıc tarixi (dd.mm.yyyy və ya dd.mm.yyyy hh:mm) | Bəli | Saat: `00:00` |
+| `date_to` | E-taxes-da qaimənin yaradılma bitmə tarixi (dd.mm.yyyy və ya dd.mm.yyyy hh:mm) | Bəli | Saat: `23:59` |
 | `dir` | Qovluq növü: `0` = Daxil olan, `1` = Göndərilmiş | Xeyr | `0` |
 | `inc_kinds` | **[v8.0]** Yalnız bu qaimə növlərini daxil edin (vergüllə ayrılmış) | Xeyr | - |
 | `exc_kinds` | **[v8.0]** Bu qaimə növlərini çıxarın (vergüllə ayrılmış) | Xeyr | - |
 | `inc_status` | **[v8.0]** Yalnız bu statusları daxil edin (vergüllə ayrılmış) | Xeyr | - |
 | `exc_status` | **[v8.0]** Bu statusları çıxarın (vergüllə ayrılmış) | Xeyr | - |
-| `use_old_sys` | Köhnə e-taxes sistemindən istifadə et | Xeyr | `false` |
+| `use_old_sys` | `false` saxlayın | Xeyr | `false` |
 
-**Qeyd:** `inc_kinds` parametri `exc_kinds` parametrini ləğv edir. `inc_status` parametri `exc_status` parametrini ləğv edir.
+**Tarixlər:** Başlanğıc son tarixdən sonra, hər iki tarix isə bu gündən gec ola bilməz. Aralıq bir təqvim ilindən uzun olmamalıdır: `29.02.2024` tarixindən başlayırsa, son gün ən geci `28.02.2025` ola bilər.
 
-Tarix aralığı bir ildən çox olmamalı, tarixlər gələcəyə düşməməlidir. Bu funksiya portalınızda aktiv olmalıdır. O, sənədləri təsdiqləmir və imzalamır.
+**Filtrlər:** Qaimə növü üçün ya `inc_kinds`, ya da `exc_kinds` göndərin. Status üçün ya `inc_status`, ya da `exc_status` göndərin. Eyni cütün hər iki filtri birlikdə göndərilsə, `21` xətası qaytarılır. [Filtr qaydaları](#filtr-qaydaları) bölməsinə baxın.
+
+Bu funksiya portalınızda aktiv olmalıdır. O, sənədləri təsdiqləmir və imzalamır. Dəstək komandası bu sorğu üçün sizə başqa ünvan veribsə, yalnız ondan istifadə edin: eyni sorğunu iki ünvana göndərməyin.
 
 ### Sorğu Nümunəsi
 
@@ -109,7 +111,21 @@ Tarix aralığı bir ildən çox olmamalı, tarixlər gələcəyə düşməməli
 }
 ```
 
-`id` sahəsi proses ID-ni ehtiva edir. Yükləmə gedişatını izləmək üçün [`POST /job/read_proc_status`](./polling-guide.md) endpointindən istifadə edin.
+`res: 1` yükləmənin bitdiyini deyil, sorğunun qəbul edildiyini bildirir. `id` sahəsi proses ID-ni ehtiva edir. Yükləmə gedişatını izləmək üçün [`POST /job/read_proc_status`](./polling-guide.md) endpointindən istifadə edin.
+
+Proses xəta ilə bitibsə, tapşırıqların nəticələrini [`POST /job/read_proc_data`](./polling-guide.md#hər-qaimənin-imzasını-yoxlayın) ilə yoxlayın.
+
+### Başlanma təsdiqlənmədikdə (Xəta 23)
+
+```json
+{
+  "res": 0,
+  "err_code": 23,
+  "err_msg": "Download not confirmed. Check existing processes before retrying."
+}
+```
+
+Portal prosesin başladığını təsdiqləyə bilmədi. **Proses işləyə bilər.** Sorğunu avtomatik təkrarlamayın: əvvəlcə portalda proseslər siyahısını yoxlayın. Cavab boş olduqda və ya gözləmə vaxtı bitdikdə də belə edin.
 
 ---
 
@@ -263,7 +279,7 @@ Yalnız ERP ID və qaime nömrəsi lazımdırsa, [`POST /inv/read_invoices`](./i
 | `cancelationRefused` | Ləğv sorğusu rədd edilmiş |
 | `correctionRefused` | Düzəliş sorğusu rədd edilmiş |
 
-`deleted`, `deletedBySystem` və `deactivated` filtrləri bütün quraşdırmalarda işləmir.
+`deleted`, `deletedBySystem` və `deactivated` standart siyahıda yoxdur. Ona görə bu qaimələr onsuz da yüklənmir və onları istisna etməyə ehtiyac yoxdur. Bu üç kodu yalnız bəzi quraşdırmalar, o da yalnız `inc_status` sahəsində qəbul edir. İstifadə etməzdən əvvəl support@amr.az ünvanına yazın.
 
 **Nümunə:** Yalnız təsdiqlənmiş və gözləyən qaimələri yükləyin:
 ```json
@@ -331,9 +347,9 @@ curl -X POST https://partnername.vatportal.az/api/etx/import \
   }'
 ```
 
-### Nümunə 2: Ləğv Edilmiş və Silinmiş Qaimələri Çıxarın
+### Nümunə 2: Ləğv Edilmiş Qaimələri Çıxarın
 
-Ləğv edilmiş və ya silinmiş qaimələr istisna olmaqla bütün qaimələri yükləyin:
+Ləğv edilmiş və ya düzəliş sorğusu rədd edilmiş qaimələr istisna olmaqla bütün qaimələri yükləyin:
 
 **Korporativ Müştəri:**
 ```bash
@@ -345,7 +361,7 @@ curl -X POST https://company.vatportal.az/api/etx/import \
     "date_from": "01.01.2025",
     "date_to": "31.01.2025",
     "dir": 1,
-    "exc_status": "canceled,deleted,deletedBySystem"
+    "exc_status": "canceled,correctionRefused"
   }'
 ```
 
@@ -360,7 +376,7 @@ curl -X POST https://partnername.vatportal.az/api/etx/import \
     "date_from": "01.01.2025",
     "date_to": "31.01.2025",
     "dir": 1,
-    "exc_status": "canceled,deleted,deletedBySystem"
+    "exc_status": "canceled,correctionRefused"
   }'
 ```
 
@@ -438,7 +454,7 @@ curl -X POST https://company.vatportal.az/api/etx/import \
 
 ### Nümunə 7: İxrac Qaimələri (Qaytarılma və Ləğv Edilməmiş)
 
-Aktiv (ləğv edilməmiş və silinməmiş) ixrac qaimələrini yükləyin:
+Ləğv edilməmiş ixrac qaimələrini yükləyin. Növ və status filtrlərini birlikdə işlətmək olar:
 
 ```bash
 curl -X POST https://company.vatportal.az/api/etx/import \
@@ -450,34 +466,32 @@ curl -X POST https://company.vatportal.az/api/etx/import \
     "date_to": "31.03.2025",
     "dir": 1,
     "inc_kinds": "exportNoteInvoice",
-    "exc_status": "canceled,deleted,deletedBySystem,deactivated"
+    "exc_status": "canceled"
   }'
 ```
 
-### Filtrasiya Prioritet Qaydaları
+### Filtr qaydaları
 
-**Vacib:** Filtrlərdən istifadə edərkən nəzərə alın:
+1. **Hər cütdən bir filtr.** `inc_status` və `exc_status` sahələrindən yalnız birini, `inc_kinds` və `exc_kinds` sahələrindən də yalnız birini göndərin. Növ və status filtrləri birlikdə işləyir:
 
-1. **`inc_*` parametrləri `exc_*` parametrlərini üstələyir**
-   - Həm `inc_status`, həm də `exc_status` təqdim edilərsə, yalnız `inc_status` istifadə olunur
-   - Həm `inc_kinds`, həm də `exc_kinds` təqdim edilərsə, yalnız `inc_kinds` istifadə olunur
-
-2. **Üstələmə davranışı nümunəsi:**
    ```json
    {
      "inc_status": "approved",
-     "exc_status": "canceled"
+     "exc_kinds": "agent"
    }
    ```
-   Nəticə: Yalnız `inc_status` tətbiq olunur, `exc_status` nəzərə alınmır. Yalnız təsdiqlənmiş qaimələri əldə edəcəksiniz.
 
-3. **Vergüllə ayrılmış dəyərlər:**
+2. **Kodları vergüllə ayrılmış mətn kimi yazın.** Kodlardan hər hansı birinə uyğun gələn qaimə seçilir. Böyük və kiçik hərflər fərqlənir:
+
    ```json
    {
      "inc_status": "approved,onApproval,updateApproval"
    }
    ```
-   Nəticə: Bu statuslardan HƏR HANSİ BİRİNƏ uyğun gələn qaimələr daxil ediləcək (VƏ YA məntiqi).
+
+3. **İstifadə etmədiyiniz filtrləri göndərməyin.** Massiv və ya boş sətir göndərməyin.
+
+Bu sorğular `21` xətasını qaytarır və proses başlatmır: yanlış `dir`, massiv, boş və ya naməlum kod, eyni cütün hər iki filtri, yaxud bütün standart dəyərləri istisna edən `exc_` siyahısı.
 
 ---
 
@@ -542,7 +556,7 @@ curl -X POST https://partnername.vatportal.az/api/etx/read_invoices \
 - **Autentifikasiya:** Yükləmə prosesi SMS/ASAN giriş vasitəsilə PIN1 təsdiqi tələb edəcək
 - **Səhifələmə:** Böyük nəticə dəstləri 5000 qeyd səhifələrində qaytarılır
 - **Tarix Formatı:** `dd.mm.yyyy` və ya `dd.mm.yyyy hh:mm` formatından istifadə edin
-- **Filtr Prioriteti:** `inc_*` parametrləri `exc_*` parametrlərini ləğv edir
+- **Filtrlər:** Hər cütdən yalnız bir filtr göndərin: `inc_*` və ya `exc_*`
 
 ---
 
@@ -555,11 +569,14 @@ E-taxes-dan yükləmə zamanı ümumi xətalar:
 | 4 | Boş istifadəçi adı və ya parol | İcazə məlumatları təmin edin |
 | 5 | Yanlış istifadəçi adı və ya parol | İcazə məlumatlarını yoxlayın |
 | 8 | `phone` ilə seçilən şirkətə giriş hüququ yoxdur | Şirkətin hesabınızda qeydiyyatdan keçdiyini yoxlayın |
-| 9, 10 | `date_from` / `date_to` yanlışdır (yükləməni başlatma) | `dd.mm.yyyy` formatından istifadə edin |
+| 6 | Tarix çatışmır və ya tarix aralığı yanlışdır | [Addım 1](#addım-1-yükləmə-prosesini-başlatın) bölməsindəki tarix qaydalarına baxın |
+| 9, 10 | `date_from` / `date_to` boşdur və ya yanlışdır (yükləməni başlatma) | `dd.mm.yyyy` formatından istifadə edin |
 | 10, 11, 12 | Proses tapılmadı / başqa şirkətə aiddir / tapşırıq tapılmadı (oxuma) | `procId` və `phone` dəyərlərini yoxlayın |
 | 15 | Yararlı ASAN nömrəsi yoxdur | Portaldakı və `phone` sahəsindəki nömrəni yoxlayın |
 | 20 | Telefon Məşğuldur | İşləyən prosesin bitməsini gözləyin |
-| 21, 22 | Proses yaradılmadı / giriş məlumatları hazırlana bilmədi | Mövcud prosesləri yoxlayın, sonra yenidən cəhd edin |
+| 21 | İstiqamət və ya filtr yanlışdır, yaxud proses başlaya bilmədi | `dir` dəyərini və [filtrləri](#filtr-qaydaları) yoxlayın |
+| 22 | Prosesin giriş məlumatları saxlanmadı | Dəstəklə əlaqə saxlayın |
+| 23 | Prosesin başlanması təsdiqlənməyib | Yenidən cəhd etməzdən əvvəl portalda proseslər siyahısını yoxlayın |
 | 100 | Partner hesabının balansı kifayət etmir | Hesab menecerinizlə əlaqə saxlayın |
 
 ---

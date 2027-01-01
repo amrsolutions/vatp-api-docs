@@ -1,6 +1,6 @@
 # VatPortal API Documentation Guide
 
-**Version:** 9.1
+**Version:** 9.2
 **Last Updated:** December 26, 2025
 
 ---
@@ -98,8 +98,8 @@ Check the [Changelog](./CHANGELOG.md) regularly for:
 - Bug fixes
 
 ### Current Version
-**API Version:** 9.1
-**Documentation Version:** 9.1.0
+**API Version:** 9.2
+**Documentation Version:** 9.2.0
 
 ---
 

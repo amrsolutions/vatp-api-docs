@@ -2,6 +2,23 @@
 
 All notable changes to VatPortal API are documented here.
 
+## [9.2] - 2026-12-30
+
+Updates the [download from e-taxes](./download-from-etaxes.md). **Check your integration against the points marked with ⚠️.**
+
+### Changed
+- ⚠️ **Send only one filter of each pair:** `inc_status` or `exc_status`, and `inc_kinds` or `exc_kinds`. The documentation used to say that `inc_` overrides `exc_`. Sending both returns error `21`.
+- ⚠️ **`deleted`, `deletedBySystem` and `deactivated` are not in the standard status list.** Don't send them in `exc_status`. Our examples used to do this.
+- **Error 21** in a download also means a wrong direction or filter: an array, an empty or unknown code, or a list that excludes every standard value.
+- **Dates:** without a time, the start is `00:00` and the end is `23:59`. The range can be at most one calendar year.
+- **`phone`** is optional for enterprise accounts when a download starts. Without it, the portal chooses an active number.
+- **`/etx/delete`** also removes the qaime number from the linked ERP invoice.
+
+### Added
+- ⚠️ **Error 23:** the start of a download is not confirmed. The process may be running, so [check the process list](./download-from-etaxes.md#if-the-start-is-not-confirmed-error-23) before you try again.
+
+---
+
 ## [9.1] - 2026-12-28
 
 The documentation now follows version 9.1 of the Portal API guide. **Check your integration against the points marked with ⚠️.** They correct mistakes in the older documentation. The API itself did not change in these points.
@@ -71,7 +88,7 @@ The documentation now matches how the API works.
 // Download all except returns and canceled
 {
   "exc_kinds": "returnInvoice,returnByAgent",
-  "exc_status": "canceled,deleted"
+  "exc_status": "canceled"
 }
 ```
 

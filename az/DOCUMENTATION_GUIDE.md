@@ -1,6 +1,6 @@
 # VatPortal API Sənədləşmə Bələdçisi
 
-**Versiya:** 9.1
+**Versiya:** 9.2
 **Son Yenilənmə:** 26 Dekabr 2025
 
 ---
@@ -98,8 +98,8 @@ Bu API sənədləşməsi qeydiyyatdan keçmiş VatPortal abunəçiləri üçün 
 - Səhv düzəlişləri
 
 ### Cari Versiya
-**API Versiyası:** 9.1
-**Sənədləşmə Versiyası:** 9.1.0
+**API Versiyası:** 9.2
+**Sənədləşmə Versiyası:** 9.2.0
 
 ---
 

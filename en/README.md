@@ -68,21 +68,21 @@ Perfect if you **manage multiple companies** and need to operate on their behalf
 - ✅ Token-based authentication with 2FA renewal
 - ✅ Support for 18% VAT and simplified taxation
 
-## 🆕 What's New in v9.1
+## 🆕 What's New in v9.2
 
-**Released:** December 28, 2026
+**Released:** December 30, 2026
 
-- All reading and deleting endpoints are documented as `POST`
-- How to [check each invoice's signature](./polling-guide.md#check-each-invoices-signature) before you resend a request
-- Clear difference between the **secret API key** and the **access token**
-- Complete [error codes](./error-codes.md), including the deletion codes
-- New sections for [reading invoices](./import-upload-invoices.md#read-invoices-with-qaime-numbers) and [deleting unsubmitted invoices](./import-upload-invoices.md#delete-unsubmitted-invoices)
+- Downloads: [send only one filter of each pair](./download-from-etaxes.md#filter-rules), `inc_` or `exc_`
+- New [error 23](./download-from-etaxes.md#if-the-start-is-not-confirmed-error-23): the start of a download is not confirmed
+- Exact rules for download dates and phone numbers
+
+**In v9.1:** reading and deleting use `POST`, and you [check each invoice's signature](./polling-guide.md#check-each-invoices-signature) before you resend a request.
 
 [Full changelog →](./CHANGELOG.md)
 
 ---
 
-**Version:** 9.1 • **Last Updated:** December 28, 2026 • **Base URL:** `https://<company>.vatportal.az/api`
+**Version:** 9.2 • **Last Updated:** January 1, 2027 • **Base URL:** `https://<company>.vatportal.az/api`
 
 ## 📋 Documentation Navigation
 
@@ -211,5 +211,5 @@ This API is available to registered VatPortal subscribers. Credentials are provi
 ---
 
 **Built by:** AMR Solutions  
-**API Version:** 9.1  
-**Documentation Version:** 9.1.0
+**API Version:** 9.2  
+**Documentation Version:** 9.2.0

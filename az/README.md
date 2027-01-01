@@ -68,21 +68,21 @@ API AMR Solutions-ın ERP sistemlərini e-taxes.gov.az ilə birləşdirən platf
 - ✅ 2FA yeniləməsi ilə token əsaslı autentifikasiya
 - ✅ 18% ƏDV və sadələşdirilmiş vergitutma dəstəyi
 
-## 🆕 v9.1-də Yeniliklər
+## 🆕 v9.2-də Yeniliklər
 
-**Buraxılış:** 28 Dekabr 2026
+**Buraxılış:** 30 Dekabr 2026
 
-- Bütün oxuma və silmə endpointləri `POST` kimi təsvir olunur
-- Sorğunu yenidən göndərməzdən əvvəl [hər qaimənin imzasını yoxlamaq](./polling-guide.md#hər-qaimənin-imzasını-yoxlayın) qaydası
-- **Məxfi API açarı** ilə **giriş tokeni** arasındakı fərq
-- Silmə kodları daxil olmaqla tam [xəta kodları](./error-codes.md)
-- Yeni bölmələr: [qaimələri oxumaq](./import-upload-invoices.md#qaimələri-qaime-nömrələri-ilə-oxumaq) və [göndərilməmiş qaimələri silmək](./import-upload-invoices.md#göndərilməmiş-qaimələri-silmək)
+- Yükləmə: [hər cütdən yalnız bir filtr göndərin](./download-from-etaxes.md#filtr-qaydaları), `inc_` və ya `exc_`
+- Yeni [23 xətası](./download-from-etaxes.md#başlanma-təsdiqlənmədikdə-xəta-23): yükləmənin başlanması təsdiqlənməyib
+- Yükləmə tarixləri və telefon nömrələri üçün dəqiq qaydalar
+
+**v9.1-də:** oxuma və silmə sorğuları `POST` ilə göndərilir, sorğunu yenidən göndərməzdən əvvəl isə [hər qaimənin imzası yoxlanılır](./polling-guide.md#hər-qaimənin-imzasını-yoxlayın).
 
 [Tam dəyişikliklər jurnalı →](./CHANGELOG.md)
 
 ---
 
-**Versiya:** 9.1 • **Son Yenilənmə:** 28 Dekabr 2026 • **Əsas URL:** `https://<şirkət>.vatportal.az/api`
+**Versiya:** 9.2 • **Son Yenilənmə:** 1 Yanvar 2027 • **Əsas URL:** `https://<şirkət>.vatportal.az/api`
 
 ## 📋 Sənədləşmə Naviqasiyası
 
@@ -211,5 +211,5 @@ Bu API qeydiyyatdan keçmiş VatPortal abunəçiləri üçün əlçatandır. İc
 ---
 
 **Hazırlayan:** AMR Solutions
-**API Versiyası:** 9.1
-**Sənədləşmə Versiyası:** 9.1.0
+**API Versiyası:** 9.2
+**Sənədləşmə Versiyası:** 9.2.0

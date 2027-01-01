@@ -25,12 +25,12 @@ Downloading invoices from e-taxes involves two API calls:
 ## Authentication & Customer Context
 
 ### For Enterprise Customers
-- **`phone` is not needed to start a download**, but it is required when you [read the downloaded data](#step-2-read-downloaded-invoice-data)
+- **`phone` is optional when you start a download.** Without it, the portal uses the active ASAN İmza number of your account, or else an active number of your company. A wrong or inactive number returns error `15`. It is required when you [read the downloaded data](#step-2-read-downloaded-invoice-data)
 - Use `username`/`password` or token authentication
 - Subdomain format: `company.vatportal.az`
 
 ### For Partners and Accountants
-- **`phone` parameter is REQUIRED** in all API calls
+- **`phone` parameter is REQUIRED** in all API calls, also with a token
 - Identifies which customer you're operating on behalf of
 - Format: `994XXXXXXXXX` (ASAN phone number)
 - Subdomain format: `partnername.vatportal.az`
@@ -53,19 +53,21 @@ POST https://<company>.vatportal.az/api/etx/import
 |-----------|-------------|----------|---------|
 | `username` | Portal username | Yes | - |
 | `password` | Portal password | Yes | - |
-| `phone` | ASAN phone number (format: 994XXXXXXXXX) **[Partners only]** | Partners: Yes<br>Enterprise: No | - |
-| `date_from` | Start date when qaime was created in e-taxes (dd.mm.yyyy or dd.mm.yyyy hh:mm) | Yes | - |
-| `date_to` | End date when qaime was created in e-taxes (dd.mm.yyyy or dd.mm.yyyy hh:mm) | Yes | - |
+| `phone` | Active ASAN phone number of the company (format: 994XXXXXXXXX) | Partners: Yes<br>Enterprise: No | - |
+| `date_from` | Start date when qaime was created in e-taxes (dd.mm.yyyy or dd.mm.yyyy hh:mm) | Yes | Time: `00:00` |
+| `date_to` | End date when qaime was created in e-taxes (dd.mm.yyyy or dd.mm.yyyy hh:mm) | Yes | Time: `23:59` |
 | `dir` | Folder type: `0` = Incoming, `1` = Sent | No | `0` |
 | `inc_kinds` | **[v8.0]** Include only these invoice types (comma-separated) | No | - |
 | `exc_kinds` | **[v8.0]** Exclude these invoice types (comma-separated) | No | - |
 | `inc_status` | **[v8.0]** Include only these statuses (comma-separated) | No | - |
 | `exc_status` | **[v8.0]** Exclude these statuses (comma-separated) | No | - |
-| `use_old_sys` | Use the old e-taxes system | No | `false` |
+| `use_old_sys` | Keep `false` | No | `false` |
 
-**Note:** `inc_kinds` overrides `exc_kinds`. `inc_status` overrides `exc_status`.
+**Dates:** The start must not be later than the end, and neither can be later than today. The range can be at most one calendar year: if it starts on `29.02.2024`, the last possible end date is `28.02.2025`.
 
-The date range can be up to one year and must not include future dates. This feature must be enabled for your portal. It doesn't approve or sign anything.
+**Filters:** For invoice types, send either `inc_kinds` or `exc_kinds`. For statuses, send either `inc_status` or `exc_status`. Sending both filters of a pair returns error `21`. See [Filter Rules](#filter-rules).
+
+This feature must be enabled for your portal. It doesn't approve or sign anything. If support gave you another address for this request, use only that one: don't send the same request to two addresses.
 
 ### Request Example
 
@@ -109,7 +111,21 @@ The date range can be up to one year and must not include future dates. This fea
 }
 ```
 
-The `id` field contains the process ID. Use this to monitor the download progress with the [`POST /job/read_proc_status`](./polling-guide.md) endpoint. See [Polling Best Practices](./polling-guide.md) for recommended implementation.
+`res: 1` means that the request was accepted, not that the download is finished. The `id` field contains the process ID. Use this to monitor the download progress with the [`POST /job/read_proc_status`](./polling-guide.md) endpoint. See [Polling Best Practices](./polling-guide.md) for recommended implementation.
+
+If the process ends with an error, check the results of its tasks with [`POST /job/read_proc_data`](./polling-guide.md#check-each-invoices-signature).
+
+### If the Start Is Not Confirmed (Error 23)
+
+```json
+{
+  "res": 0,
+  "err_code": 23,
+  "err_msg": "Download not confirmed. Check existing processes before retrying."
+}
+```
+
+The portal could not confirm that the process started. **It may be running.** Don't repeat the request automatically: check the process list in the portal first. Do the same when the response is empty or the connection times out.
 
 ---
 
@@ -263,7 +279,7 @@ Use `inc_status` or `exc_status` with these values:
 | `cancelationRefused` | Cancellation refused |
 | `correctionRefused` | Correction refused |
 
-The filters `deleted`, `deletedBySystem` and `deactivated` don't work on every installation.
+`deleted`, `deletedBySystem` and `deactivated` are not in the standard list, so a download doesn't include them by default and you don't need to exclude them. Only some installations accept these three codes, and only in `inc_status`. Ask support@amr.az before you use them.
 
 **Example:** Download only approved and pending invoices:
 ```json
@@ -331,9 +347,9 @@ curl -X POST https://partnername.vatportal.az/api/etx/import \
   }'
 ```
 
-### Example 2: Exclude Canceled and Deleted Invoices
+### Example 2: Exclude Canceled Invoices
 
-Download all invoices except those that have been canceled or deleted:
+Download all invoices except those that have been canceled or whose correction was refused:
 
 **Enterprise Customer:**
 ```bash
@@ -345,7 +361,7 @@ curl -X POST https://company.vatportal.az/api/etx/import \
     "date_from": "01.01.2025",
     "date_to": "31.01.2025",
     "dir": 1,
-    "exc_status": "canceled,deleted,deletedBySystem"
+    "exc_status": "canceled,correctionRefused"
   }'
 ```
 
@@ -360,7 +376,7 @@ curl -X POST https://partnername.vatportal.az/api/etx/import \
     "date_from": "01.01.2025",
     "date_to": "31.01.2025",
     "dir": 1,
-    "exc_status": "canceled,deleted,deletedBySystem"
+    "exc_status": "canceled,correctionRefused"
   }'
 ```
 
@@ -438,7 +454,7 @@ curl -X POST https://company.vatportal.az/api/etx/import \
 
 ### Example 7: Export Invoices (No Returns, No Canceled)
 
-Download export invoices that are active (not canceled or deleted):
+Download export invoices that are not canceled. You can combine a type filter with a status filter:
 
 ```bash
 curl -X POST https://company.vatportal.az/api/etx/import \
@@ -450,34 +466,32 @@ curl -X POST https://company.vatportal.az/api/etx/import \
     "date_to": "31.03.2025",
     "dir": 1,
     "inc_kinds": "exportNoteInvoice",
-    "exc_status": "canceled,deleted,deletedBySystem,deactivated"
+    "exc_status": "canceled"
   }'
 ```
 
-### Filter Priority Rules
+### Filter Rules
 
-**Important:** When using filters, remember:
+1. **One filter per pair.** Send `inc_status` or `exc_status`, not both. Send `inc_kinds` or `exc_kinds`, not both. A type filter and a status filter can go together:
 
-1. **`inc_*` parameters override `exc_*` parameters**
-   - If both `inc_status` and `exc_status` are provided, only `inc_status` is used
-   - If both `inc_kinds` and `exc_kinds` are provided, only `inc_kinds` is used
-
-2. **Example of override behavior:**
    ```json
    {
      "inc_status": "approved",
-     "exc_status": "canceled"
+     "exc_kinds": "agent"
    }
    ```
-   Result: Only `inc_status` is applied, `exc_status` is ignored. You will get only approved invoices.
 
-3. **Comma-separated values:**
+2. **Write codes as comma-separated text.** An invoice that matches any of the codes is selected. The letter case matters:
+
    ```json
    {
      "inc_status": "approved,onApproval,updateApproval"
    }
    ```
-   Result: Invoices matching ANY of these statuses will be included (OR logic).
+
+3. **Leave out the filters you don't use.** Don't send an array or an empty string.
+
+These requests return error `21` and start no process: a wrong `dir`, an array, an empty or unknown code, both filters of a pair, or an `exc_` list that excludes every standard value.
 
 ---
 
@@ -542,7 +556,7 @@ curl -X POST https://partnername.vatportal.az/api/etx/read_invoices \
 - **Authentication:** The download process will require PIN1 confirmation via SMS/ASAN login
 - **Pagination:** Large result sets are returned in pages of 5000 records
 - **Date Format:** Use `dd.mm.yyyy` or `dd.mm.yyyy hh:mm` format
-- **Filter Priority:** `inc_*` parameters override `exc_*` parameters
+- **Filters:** Send only one filter of each pair: `inc_*` or `exc_*`
 
 ---
 
@@ -555,11 +569,14 @@ Common errors when downloading from e-taxes:
 | 4 | Empty username or password | Provide credentials |
 | 5 | Invalid username or password | Check credentials |
 | 8 | No access to the company selected with `phone` | Check that the company is registered under your account |
-| 9, 10 | `date_from` / `date_to` is invalid (starting a download) | Use `dd.mm.yyyy` |
+| 6 | A date is missing, or the date range is wrong | See the date rules in [Step 1](#step-1-start-download-process) |
+| 9, 10 | `date_from` / `date_to` is empty or invalid (starting a download) | Use `dd.mm.yyyy` |
 | 10, 11, 12 | Process not found / belongs to another company / task not found (reading) | Check `procId` and `phone` |
 | 15 | No usable ASAN number | Check the number in the portal and in `phone` |
 | 20 | Phone Busy | Wait for the running process to end |
-| 21, 22 | The process could not be created / the login data could not be prepared | Check existing processes, then try again |
+| 21 | The direction or a filter is wrong, or the process could not start | Check `dir` and the [filters](#filter-rules) |
+| 22 | The login data of the process could not be saved | Contact support |
+| 23 | The start of the process is not confirmed | Check the process list in the portal before you try again |
 | 100 | The partner account's balance is not enough | Contact your account manager |
 
 ---

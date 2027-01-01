@@ -39,7 +39,7 @@ Endirmələri filtrləmək (v8.0) və qaimə vəziyyətini izləmək üçün ist
 | `cancelationRefused` | Ləğv sorğusu rədd edildi | Ləğv sorğusu qəbul edilmədi |
 | `correctionRefused` | Düzəliş sorğusu rədd edildi | Düzəliş sorğusu qəbul edilmədi |
 
-`deleted`, `deletedBySystem` və `deactivated` filtrləri bütün quraşdırmalarda işləmir.
+`deleted`, `deletedBySystem` və `deactivated` standart filtr siyahısında yoxdur. Onları yalnız bəzi quraşdırmalar, o da yalnız `inc_status` sahəsində qəbul edir. [Qaimə Statusu üzrə Filtr](./download-from-etaxes.md#qaimə-statusu-üzrə-filtr) bölməsinə baxın.
 
 ## API-də Filtrlərdən İstifadə (v8.0)
 
@@ -59,7 +59,7 @@ Endirmələri filtrləmək (v8.0) və qaimə vəziyyətini izləmək üçün ist
 }
 ```
 
-**Qeyd:** `inc_kinds` `exc_kinds`-dən üstündür.
+**Qeyd:** `inc_kinds` və `exc_kinds` sahələrindən yalnız birini göndərin. İkisi birlikdə `21` xətasını qaytarır.
 
 ### Statusa Görə Filtrasiya
 
@@ -77,7 +77,7 @@ Endirmələri filtrləmək (v8.0) və qaimə vəziyyətini izləmək üçün ist
 }
 ```
 
-**Qeyd:** `inc_status` `exc_status`-dan üstündür.
+**Qeyd:** `inc_status` və `exc_status` sahələrindən yalnız birini göndərin. İkisi birlikdə `21` xətasını qaytarır.
 
 ### Nümunə: Yalnız Təsdiqlənmiş Qaimələri Endirin
 

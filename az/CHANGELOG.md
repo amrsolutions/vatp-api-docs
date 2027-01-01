@@ -2,6 +2,23 @@
 
 VatPortal API-nin bütün əhəmiyyətli dəyişiklikləri burada sənədləşdirilir.
 
+## [9.2] - 2026-12-30
+
+[E-taxes-dan yükləmə](./download-from-etaxes.md) qaydaları yeniləndi. **İnteqrasiyanızı ⚠️ ilə işarələnmiş bəndlər üzrə yoxlayın.**
+
+### Dəyişdirildi
+- ⚠️ **Hər cütdən yalnız bir filtr göndərin:** ya `inc_status`, ya da `exc_status`; ya `inc_kinds`, ya da `exc_kinds`. Əvvəlki sənəddə `inc_` filtrinin `exc_` filtrindən üstün olduğu yazılmışdı. İkisi birlikdə `21` xətasını qaytarır.
+- ⚠️ **`deleted`, `deletedBySystem` və `deactivated` standart status siyahısında yoxdur.** Onları `exc_status` sahəsində göndərməyin. Əvvəlki nümunələrimizdə bu kodlar vardı.
+- Yükləmədə **21 xətası** istiqamətin və ya filtrin yanlış olduğunu da bildirir: massiv, boş və ya naməlum kod, yaxud bütün standart dəyərləri istisna edən siyahı.
+- **Tarixlər:** saat yazılmayıbsa, başlanğıc `00:00`, son isə `23:59` sayılır. Aralıq bir təqvim ilindən uzun ola bilməz.
+- Korporativ hesablar yükləməni başladarkən **`phone`** sahəsini göndərməyə bilər. Bu halda portal aktiv nömrəni özü seçir.
+- **`/etx/delete`** bağlı ERP qaiməsindən də qaimə nömrəsini silir.
+
+### Əlavə Edildi
+- ⚠️ **23 xətası:** yükləmənin başlanması təsdiqlənməyib. Proses işləyə bilər, ona görə yenidən cəhd etməzdən əvvəl [proseslər siyahısını yoxlayın](./download-from-etaxes.md#başlanma-təsdiqlənmədikdə-xəta-23).
+
+---
+
 ## [9.1] - 2026-12-28
 
 Sənədləşmə indi Portal API təlimatının 9.1 versiyasına uyğundur. **İnteqrasiyanızı ⚠️ ilə işarələnmiş bəndlər üzrə yoxlayın.** Onlar əvvəlki sənədlərdəki səhvləri düzəldir. Bu bəndlərdə API-nin özü dəyişməyib.
@@ -71,7 +88,7 @@ Sənədləşmə indi API-nin necə işlədiyinə uyğundur.
 // Qaytarmalar və ləğv edilmiş istisna olmaqla hamısını endirin
 {
   "exc_kinds": "returnInvoice,returnByAgent",
-  "exc_status": "canceled,deleted"
+  "exc_status": "canceled"
 }
 ```
 

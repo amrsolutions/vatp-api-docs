@@ -33,7 +33,7 @@ info:
 
     See the Partner Integration Guide in the documentation for details.
 
-  version: 9.1.0
+  version: 9.2.0
   contact:
     name: VatPortal Support
     url: https://vatportal.az
@@ -972,7 +972,16 @@ paths:
         1. Call this endpoint to start download (returns process ID)
         2. Use `/etx/read_invoices` to retrieve the downloaded data
 
-        The date range can be up to one year and must not include future dates. The feature must be enabled for your portal.
+        **Dates:** The start must not be later than the end, and neither can be later than today. The range can be at
+        most one calendar year. Without a time, the start is 00:00 and the end is 23:59.
+
+        **Filters:** Send only one filter of each pair: `inc_kinds` or `exc_kinds`, and `inc_status` or `exc_status`.
+        Both filters of a pair, an array, and an empty or unknown code return error `21`.
+
+        **Error `23`:** The start of the process is not confirmed, but it may be running. Check the process list in
+        the portal before you send the request again.
+
+        The feature must be enabled for your portal.
 
         **Average process time:** 3-5 minutes
         **Recommended polling:** Progressive intervals (2s → 5s → 10s)
@@ -998,11 +1007,11 @@ paths:
                   pattern: '^994[0-9]{9}$'
                 date_from:
                   type: string
-                  description: Start date (dd.mm.yyyy or dd.mm.yyyy hh:mm)
+                  description: Start date (dd.mm.yyyy or dd.mm.yyyy hh:mm). Default time 00:00
                   example: "01.01.2025"
                 date_to:
                   type: string
-                  description: End date (dd.mm.yyyy or dd.mm.yyyy hh:mm)
+                  description: End date (dd.mm.yyyy or dd.mm.yyyy hh:mm). Default time 23:59
                   example: "31.01.2025"
                 dir:
                   type: integer
@@ -1012,27 +1021,27 @@ paths:
                 inc_kinds:
                   type: string
                   description: |
-                    Include only these invoice types (comma-separated).
+                    Include only these invoice types (comma-separated). Don't combine with exc_kinds.
                     Example: "defaultInvoice,advanceInvoice"
                   example: "defaultInvoice"
                 exc_kinds:
                   type: string
                   description: |
-                    Exclude these invoice types (comma-separated).
+                    Exclude these invoice types (comma-separated). Don't combine with inc_kinds.
                     Example: "returnInvoice,returnByAgent"
                   example: "returnInvoice"
                 inc_status:
                   type: string
                   description: |
-                    Include only these statuses (comma-separated).
+                    Include only these statuses (comma-separated). Don't combine with exc_status.
                     Example: "approved,onApproval"
                   example: "approved,onApproval"
                 exc_status:
                   type: string
                   description: |
-                    Exclude these statuses (comma-separated).
-                    Example: "canceled,deleted"
-                  example: "canceled,deleted"
+                    Exclude these statuses (comma-separated). Don't combine with inc_status.
+                    Example: "canceled,correctionRefused"
+                  example: "canceled,correctionRefused"
               required:
                 - date_from
                 - date_to
@@ -1055,7 +1064,7 @@ paths:
                   date_from: "01.01.2025"
                   date_to: "31.01.2025"
                   dir: 0
-                  exc_status: "canceled,deleted"
+                  exc_status: "canceled,correctionRefused"
       responses:
         '200':
           description: Success - Returns process ID

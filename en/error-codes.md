@@ -16,15 +16,16 @@ Read `err_code` together with the endpoint you called: some codes mean different
 | `6` | Empty List | No invoices, a missing search criterion, or an invalid date range | Add invoices, IDs or both dates |
 | `7` | Company Not Found | The portal could not find the company | Check the subdomain and the account |
 | `8` | No Access to the Company | Your account has no access to the company selected with `phone` | Check that the company is registered under your account |
-| `9`, `10` | Invalid Date (download) | `date_from` (9) or `date_to` (10) is invalid | Use `dd.mm.yyyy` |
+| `9`, `10` | Invalid Date (download) | `date_from` (9) or `date_to` (10) is empty or invalid | Use `dd.mm.yyyy` |
 | `10`, `11`, `12` | Process Not Readable (reading) | Process not found (10), belongs to another company (11), task not found (12) | Check `procId` and `phone` |
 | `10`–`13`, `16` | Could Not Start | Settings, process creation or routing error | Check whether a process started before you send again, then contact support |
 | `14` | Invoice Validation Error | An invoice failed validation. The import does not start | See [invoice-level errors](#invoice-level-errors-err_code-14) |
 | `15` | No Usable ASAN Number | No usable ASAN İmza number for this operation | Check the number in the portal and in `phone` |
 | `17` | Already in the Portal | The invoices, or at least one of them, are already in the portal. No new process starts | [Check each signature](#error-17-already-in-the-portal) |
 | `20` | Phone Busy | A process is already running on this ASAN İmza number. The request is not queued | Send the same invoices after the running process ends |
-| `21` | Process Not Recorded | Import: the new process or its records were not saved. Download: the process was not created | Check existing processes before you send again |
-| `22` | Login Not Prepared (download) | The login data could not be prepared | Contact support |
+| `21` | Process Not Recorded | Import: the new process or its records were not saved. Download: the direction or a filter is wrong, or the process could not start | Import: check existing processes before you send again. Download: check `dir` and the [filters](./download-from-etaxes.md#filter-rules) |
+| `22` | Login Not Saved (download) | The login data of the process could not be saved | Contact support |
+| `23` | Start Not Confirmed (download) | The process may have started, but the portal could not confirm it | Check the process list in the portal. [Don't repeat the request automatically](./download-from-etaxes.md#if-the-start-is-not-confirmed-error-23) |
 | `100` | Not Enough Balance (partners) | The partner account's balance is not enough for the download | Contact your account manager |
 
 ### Error 17: Already in the Portal

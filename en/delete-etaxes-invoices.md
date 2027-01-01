@@ -283,7 +283,7 @@ The portal found a different number of deletable qaimes than you listed. This ha
 
 ## After the Deletion
 
-The qaime stays in the portal as unsubmitted and unsigned. Depending on your installation, the linked ERP invoice is reset too.
+The qaime stays in the portal as unsubmitted and unsigned. The portal also removes the qaime number from the linked ERP invoice.
 
 To delete it from the portal for good, call [`/api/inv/delete`](./import-upload-invoices.md#delete-unsubmitted-invoices) with the ERP ID.
 

@@ -16,15 +16,16 @@ VatPortal API xəta kodlarına və onların həlli üçün tam bələdçi.
 | `6` | Boş Siyahı | Qaimə yoxdur, axtarış meyarı çatışmır və ya tarix aralığı yanlışdır | Qaimələri, ID-ləri və ya hər iki tarixi əlavə edin |
 | `7` | Şirkət Tapılmadı | Portal şirkəti tapmadı | Subdomeni və hesabı yoxlayın |
 | `8` | Şirkətə Giriş Hüququ Yoxdur | Hesabınızın `phone` ilə seçilən şirkətə giriş hüququ yoxdur | Şirkətin hesabınızda qeydiyyatdan keçdiyini yoxlayın |
-| `9`, `10` | Yanlış Tarix (endirmə) | `date_from` (9) və ya `date_to` (10) yanlışdır | `dd.mm.yyyy` formatından istifadə edin |
+| `9`, `10` | Yanlış Tarix (endirmə) | `date_from` (9) və ya `date_to` (10) boşdur və ya yanlışdır | `dd.mm.yyyy` formatından istifadə edin |
 | `10`, `11`, `12` | Proses Oxunmur (oxuma) | Proses tapılmadı (10), başqa şirkətə aiddir (11), tapşırıq tapılmadı (12) | `procId` və `phone` dəyərlərini yoxlayın |
 | `10`–`13`, `16` | Proses Başlamadı | Ayarlar, prosesin yaradılması və ya marşrut üzrə xəta | Yenidən göndərməzdən əvvəl prosesin başlayıb-başlamadığını yoxlayın, sonra dəstəklə əlaqə saxlayın |
 | `14` | Qaimə Validasiya Xətası | Qaimə yoxlamadan keçmədi. İdxal başlamır | [Qaimə səviyyəli xətalara](#qaimə-səviyyəli-xətalar-err_code-14) baxın |
 | `15` | Yararlı ASAN Nömrəsi Yoxdur | Bu əməliyyat üçün yararlı ASAN İmza nömrəsi yoxdur | Portaldakı və `phone` sahəsindəki nömrəni yoxlayın |
 | `17` | Qaimə Artıq Portaldadır | Qaimələr və ya onlardan ən azı biri artıq portaldadır. Yeni proses başlamır | [Hər imzanı yoxlayın](#xəta-17-qaimə-artıq-portaldadır) |
 | `20` | Telefon Məşğuldur | Bu ASAN İmza nömrəsində artıq proses gedir. Sorğu növbəyə alınmır | Proses bitdikdən sonra eyni qaimələri göndərin |
-| `21` | Proses Qeydə Alınmadı | İdxal: yeni proses və ya onun qeydləri saxlanmadı. Endirmə: proses yaradılmadı | Yenidən göndərməzdən əvvəl mövcud prosesləri yoxlayın |
-| `22` | Giriş Məlumatları Hazırlanmadı (endirmə) | Giriş məlumatları hazırlana bilmədi | Dəstəklə əlaqə saxlayın |
+| `21` | Proses Qeydə Alınmadı | İdxal: yeni proses və ya onun qeydləri saxlanmadı. Endirmə: istiqamət və ya filtr yanlışdır, yaxud proses başlaya bilmədi | İdxal: yenidən göndərməzdən əvvəl mövcud prosesləri yoxlayın. Endirmə: `dir` dəyərini və [filtrləri](./download-from-etaxes.md#filtr-qaydaları) yoxlayın |
+| `22` | Giriş Məlumatları Saxlanmadı (endirmə) | Prosesin giriş məlumatları saxlanmadı | Dəstəklə əlaqə saxlayın |
+| `23` | Başlanma Təsdiqlənməyib (endirmə) | Proses başlamış ola bilər, amma portal bunu təsdiqləyə bilmədi | Portalda proseslər siyahısını yoxlayın. [Sorğunu avtomatik təkrarlamayın](./download-from-etaxes.md#başlanma-təsdiqlənmədikdə-xəta-23) |
 | `100` | Balans Kifayət Etmir (partnerlər) | Partner hesabının balansı endirmə üçün kifayət etmir | Hesab menecerinizlə əlaqə saxlayın |
 
 ### Xəta 17: Qaimə Artıq Portaldadır

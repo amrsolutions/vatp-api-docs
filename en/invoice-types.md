@@ -39,7 +39,7 @@ Used for filtering downloads (v8.0) and tracking invoice state:
 | `cancelationRefused` | Cancellation refused | Ləğv sorğusu rədd edildi | The cancellation request was refused |
 | `correctionRefused` | Correction refused | Düzəliş sorğusu rədd edildi | The correction request was refused |
 
-The filters `deleted`, `deletedBySystem` and `deactivated` don't work on every installation.
+`deleted`, `deletedBySystem` and `deactivated` are not in the standard filter list. Only some installations accept them, and only in `inc_status`. See [Filter by Invoice Status](./download-from-etaxes.md#filter-by-invoice-status).
 
 ## Using Filters in API (v8.0)
 
@@ -59,7 +59,7 @@ The filters `deleted`, `deletedBySystem` and `deactivated` don't work on every i
 }
 ```
 
-**Note:** `inc_kinds` takes precedence over `exc_kinds`.
+**Note:** Send only one of `inc_kinds` and `exc_kinds`. Both together return error `21`.
 
 ### Filtering by Status
 
@@ -77,7 +77,7 @@ The filters `deleted`, `deletedBySystem` and `deactivated` don't work on every i
 }
 ```
 
-**Note:** `inc_status` takes precedence over `exc_status`.
+**Note:** Send only one of `inc_status` and `exc_status`. Both together return error `21`.
 
 ### Example: Download Only Approved Invoices
 

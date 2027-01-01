@@ -283,7 +283,7 @@ Portalın tapdığı silinə bilən qaimələrin sayı siyahınızdakı saydan f
 
 ## Silmədən sonra
 
-Qaimə portalda göndərilməmiş və imzalanmamış vəziyyətdə qalır. Quraşdırmanızdan asılı olaraq, ona bağlı ERP qaiməsi də ilkin vəziyyətə qayıdır.
+Qaimə portalda göndərilməmiş və imzalanmamış vəziyyətdə qalır. Portal ona bağlı ERP qaiməsindən də qaimə nömrəsini silir.
 
 Onu portaldan da həmişəlik silmək üçün ERP ID ilə [`/api/inv/delete`](./import-upload-invoices.md#göndərilməmiş-qaimələri-silmək) sorğusunu göndərin.
 
